@@ -1,11 +1,17 @@
 package server
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/http"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gorilla/websocket"
 	"github.com/lzqqdy/marketpulse/internal/api"
 	"github.com/lzqqdy/marketpulse/internal/config"
 	"github.com/lzqqdy/marketpulse/internal/logging"
@@ -59,9 +65,63 @@ func New(deps Deps) *Server {
 	return &Server{engine: r, cfg: cfg}
 }
 
-// Run starts the HTTP listener.
-func (s *Server) Run() error {
-	return s.engine.Run(s.cfg.App.Addr)
+// Run serves until the listener fails or ctx requests a graceful shutdown.
+func (s *Server) Run(ctx context.Context) error {
+	ln, err := net.Listen("tcp", s.cfg.App.Addr)
+	if err != nil {
+		return err
+	}
+	return s.serve(ctx, ln, 8*time.Second)
+}
+
+func (s *Server) serve(ctx context.Context, ln net.Listener, grace time.Duration) error {
+	// HTTP shutdown does not track hijacked connections. Cancel just the
+	// WebSocket handlers on shutdown so ordinary requests can finish.
+	var sockets sync.WaitGroup
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if websocket.IsWebSocketUpgrade(r) {
+			sockets.Add(1)
+			defer sockets.Done()
+			streamCtx, cancel := context.WithCancel(r.Context())
+			defer cancel()
+			stop := context.AfterFunc(ctx, cancel)
+			defer stop()
+			r = r.WithContext(streamCtx)
+		}
+		s.engine.ServeHTTP(w, r)
+	})}
+
+	served := make(chan error, 1)
+	go func() { served <- srv.Serve(ln) }()
+	select {
+	case err := <-served:
+		return err
+	case <-ctx.Done():
+	}
+
+	slog.Info("shutting down", "grace", grace)
+	drain, cancel := context.WithTimeout(context.Background(), grace)
+	defer cancel()
+	if err := srv.Shutdown(drain); err != nil {
+		_ = srv.Close()
+		return fmt.Errorf("HTTP shutdown: %w", err)
+	}
+	if err := <-served; !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+
+	// No new upgrades can start after HTTP shutdown has completed.
+	done := make(chan struct{})
+	go func() {
+		sockets.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return nil
+	case <-drain.Done():
+		return fmt.Errorf("WebSocket shutdown: %w", drain.Err())
+	}
 }
 
 // Engine exposes the Gin engine for tests.

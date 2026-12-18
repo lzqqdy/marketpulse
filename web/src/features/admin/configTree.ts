@@ -15,7 +15,7 @@ export function dumpYamlTree(tree: ConfigTree): string {
   return dump(tree, {
     lineWidth: 120,
     noRefs: true,
-    quotingType: '"',
+    quoteStyle: 'double',
   })
 }
 

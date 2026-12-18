@@ -1,6 +1,6 @@
 # MarketPulse
 
-个人加密货币行情看板：实时币价（WebSocket）、全球股指、宏观指标、衍生品数据、美股参考、行情中心；可选用户中心、价格告警与资产中心。
+MarketPulse 是个人多市场行情看板，提供实时币价、全球股指、美股报价、宏观指标和衍生品数据。可按需启用市场异动、价格告警、资产中心和 AI 行情助手「观澜」。
 
 - 设计文档：[docs/README.md](./docs/README.md)
 - 架构 RFC：[docs/RFC-001-architecture.md](./docs/RFC-001-architecture.md)
@@ -34,6 +34,7 @@ make test           # Go 单元测试
 make dev-api        # Gin :8080
 
 # 另一个终端
+npm --prefix web ci # 首次安装前端依赖
 make dev-web        # Vite :5173
 ```
 
@@ -58,7 +59,7 @@ curl -s http://127.0.0.1:8080/healthz
 curl -s http://127.0.0.1:8080/api/v1/market/snapshot
 ```
 
-浏览器打开 `http://localhost:5173`。
+浏览器打开 `http://localhost:5173`。后端收到 Ctrl+C 或 SIGTERM 后停止接收新连接，通知 WebSocket 客户端断开，最多等待 8 秒让正在处理的请求完成。超时会强制关闭剩余 HTTP 连接并以非零状态退出。
 
 ## 当前功能
 
@@ -67,17 +68,27 @@ curl -s http://127.0.0.1:8080/api/v1/market/snapshot
 | 币价表 | Binance WS 实时推送，USDT/¥ 双价 |
 | 宏观指标 | 总市值、恐惧贪婪、多空比、资金费率、爆仓等 |
 | 全球速览 | 14 个指数/商品（百度主源，腾讯/东财备用）+ 国内金价 |
-| 行情中心 | A股/港股/美股涨跌分布、热力图、资金流、热门板块 |
-| 美股参考 | Bitget USDT-FUTURES 代币化美股（Binance Alpha 备用） |
+| 行情中心 | A 股、港股、美股涨跌分布、资金流、热门板块，热力图支持按涨跌幅排序 |
+| 美股参考 | 美股及 ETF 报价与 Bitget USDT 合约参考价分栏展示，Binance Alpha 备用 |
 | 7×24 快讯 | 百度财经快讯瀑布流 |
-| 市场异动 | 加密异常检测 → Signal/Event 聚合；公开 REST/WS；看板异动面板（需 `mysql` + `event.enabled`） |
+| 市场异动 | 聚合加密市场异常信号，提供异动时间线、公开 REST 和 WebSocket 接口（需 `mysql` + `event.enabled`） |
 | K 线抽屉 | lightweight-charts，crypto/alpha WS 实时，指数 REST |
 | 数据源健康 | Provider 状态面板，30s 轮询 |
 | 用户中心 | 登录 / 资料 / 头像 / 改密（需 `mysql` + `redis` + `users.enabled`） |
 | 价格告警 | 规则评测 + 站内 / 邮箱 / PushPlus；标的含现货、指数、美股参考 |
 | 资产中心 | 持仓/本金、实时总览、日快照、报告图表（需 `mysql` + `users` + `portfolio.enabled`） |
+| AI 助手「观澜」 | 多轮对话、SSE 流式回答、工具执行进度、数据来源与时效提示 |
+| 系统设置 | 管理员可在用户中心对比配置模板，以表单或 YAML 编辑配置，保存后重启 `marketd` 生效 |
 
-启用业务模块时，在 `config/config.yaml` 打开对应开关；依赖说明见 `config/config.example.yaml`。
+业务模块的开关和依赖见 [配置模板](./config/config.example.yaml)。启用用户中心后，可参考 [admin.txt.example](./admin.txt.example) 在 `marketd` 工作目录的 `admin.txt` 中填写管理员手机号。程序只读取首个非空、非注释行。
+
+### 启用「观澜」
+
+1. 在 `config/config.yaml` 中配置并启用 MySQL、Redis 和用户中心，确保有可登录的账号。按模型服务配置 `ai.base_url` 和 `ai.model`。
+2. 设置 `ai.enabled: true`，在后端进程环境中通过 `MARKETPULSE_AI_API_KEY` 提供密钥。使用 DeepSeek 且 `ai.api_key` 为空时，也可用 `DEEPSEEK_API_KEY`。请勿将密钥提交到仓库。
+3. 重启后端，确认 `GET /healthz` 返回的 `ai` 为 `enabled`。登录后点击悬浮按钮，可使用盘面简报、单标复盘和标的对比。
+
+资产体检和异动复盘分别需要启用 `portfolio.enabled` 和 `event.enabled`。助手的工具只读，个人资产查询限定为当前登录用户，无法修改持仓或下单。
 
 ## 部署
 
@@ -112,6 +123,16 @@ make ship SHIP_GIT_COMMIT=1   # 单次自动提交
 
 ## 开发方式
 
+在仓库根目录运行以下检查。前端构建和类型检查需分别执行。
+
+```bash
+make test
+go vet -buildvcs=false ./...
+npm --prefix web test
+npm --prefix web run typecheck
+npm --prefix web run build
+```
+
 ### Spec Kit（新功能推荐）
 
 已集成 [GitHub Spec Kit](https://github.com/github/spec-kit)。在 Cursor Agent 中使用 `/speckit-specify` 开始新功能开发。详见 [docs/SPEC_KIT_GUIDE.md](./docs/SPEC_KIT_GUIDE.md)。
@@ -119,6 +140,6 @@ make ship SHIP_GIT_COMMIT=1   # 单次自动提交
 ### Vibe Coding（增量改造）
 
 - 后端改动：`internal/`、`cmd/`
-- 前端改动：`web/src/features/{market,auth,alerts,portfolio}/`
+- 前端改动：`web/src/features/{market,events,auth,alerts,portfolio,ai,admin}/`
 - 契约变更：先改 `docs/RFC-002-api-contract.md`
 - 路线图：按 `docs/RFC-004-implementation-roadmap.md` 逐步推进

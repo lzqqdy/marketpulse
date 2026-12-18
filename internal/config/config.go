@@ -590,7 +590,7 @@ func (c *Config) applyDefaults() {
 	if c.Alpha.PollInterval == 0 {
 		c.Alpha.PollInterval = 30 * time.Second
 	}
-	if c.Alpha.ResolveInterval == 0 {
+	if c.Alpha.ResolveInterval <= 0 {
 		c.Alpha.ResolveInterval = 10 * time.Minute
 	}
 	if len(c.Alpha.Indices) == 0 {

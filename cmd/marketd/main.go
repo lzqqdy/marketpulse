@@ -26,17 +26,21 @@ import (
 )
 
 func main() {
+	os.Exit(run())
+}
+
+func run() int {
 	configPath := flag.String("config", "config/config.yaml", "path to config file")
 	flag.Parse()
 
 	cfg, err := config.Load(*configPath)
 	if err != nil {
 		slog.Error("load config", "path", *configPath, "err", err)
-		os.Exit(1)
+		return 1
 	}
 	if err := logging.Setup(cfg.App.LogDir); err != nil {
 		slog.Error("setup logging", "dir", cfg.App.LogDir, "err", err)
-		os.Exit(1)
+		return 1
 	}
 	if cfg.UsersSkipReason != "" {
 		slog.Warn("users module skipped", "reason", cfg.UsersSkipReason)
@@ -62,7 +66,7 @@ func main() {
 		db, err = platformmysql.Open(cfg.MySQL)
 		if err != nil {
 			slog.Error("open mysql", "err", err)
-			os.Exit(1)
+			return 1
 		}
 		defer db.Close()
 		slog.Info("mysql connected", "host", cfg.MySQL.Host, "database", cfg.MySQL.Database)
@@ -73,7 +77,7 @@ func main() {
 		rdb, err = platformredis.Open(cfg.Redis)
 		if err != nil {
 			slog.Error("open redis", "err", err)
-			os.Exit(1)
+			return 1
 		}
 		defer rdb.Close()
 		slog.Info("redis connected", "addr", cfg.Redis.Addr, "db", cfg.Redis.DB)
@@ -82,7 +86,7 @@ func main() {
 	uploadStore, err := upload.New(cfg.Upload)
 	if err != nil {
 		slog.Error("init upload store", "err", err)
-		os.Exit(1)
+		return 1
 	}
 	slog.Info("upload store ready", "dir", uploadStore.Dir(), "public", uploadStore.PublicPath())
 
@@ -96,7 +100,7 @@ func main() {
 		})
 		if err != nil {
 			slog.Error("bootstrap users", "err", err)
-			os.Exit(1)
+			return 1
 		}
 		slog.Info("users module enabled", "auto_migrate", cfg.Users.IsAutoMigrate())
 	}
@@ -118,7 +122,7 @@ func main() {
 		})
 		if err != nil {
 			slog.Error("bootstrap alerts", "err", err)
-			os.Exit(1)
+			return 1
 		}
 		if alertSvc != nil && alertSvc.Enabled() {
 			alertStream = alerts.NewStreamServer(alertSvc, userSvc)
@@ -135,7 +139,7 @@ func main() {
 		})
 		if err != nil {
 			slog.Error("bootstrap portfolio", "err", err)
-			os.Exit(1)
+			return 1
 		}
 		if portfolioSvc != nil && portfolioSvc.Enabled() {
 			slog.Info("portfolio module enabled")
@@ -151,7 +155,7 @@ func main() {
 		})
 		if err != nil {
 			slog.Error("bootstrap event", "err", err)
-			os.Exit(1)
+			return 1
 		}
 		if eventSvc != nil && eventSvc.Enabled() {
 			eventSvc.Start(ctx)
@@ -167,7 +171,7 @@ func main() {
 		})
 		if err != nil {
 			slog.Error("bootstrap ai", "err", err)
-			os.Exit(1)
+			return 1
 		}
 		if aiSvc != nil && aiSvc.Enabled() {
 			slog.Info("ai module enabled", "model", cfg.AI.Model)
@@ -192,13 +196,9 @@ func main() {
 	})
 
 	slog.Info("marketpulse marketd listening", "addr", server.AddrLabel(cfg))
-	go func() {
-		<-ctx.Done()
-		slog.Info("shutting down")
-	}()
-
-	if err := srv.Run(); err != nil {
+	if err := srv.Run(ctx); err != nil {
 		slog.Error("server stopped", "err", err)
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }

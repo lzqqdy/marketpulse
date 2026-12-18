@@ -1,30 +1,27 @@
 import { onMounted, onUnmounted } from 'vue'
 
-interface WakeLockSentinelLike extends EventTarget {
-  released: boolean
-  release: () => Promise<void>
-}
-
-interface WakeLockNavigator extends Navigator {
-  wakeLock?: {
-    request: (type: 'screen') => Promise<WakeLockSentinelLike>
-  }
-}
-
 export function useScreenWakeLock() {
-  let sentinel: WakeLockSentinelLike | null = null
+  let sentinel: WakeLockSentinel | null = null
+  let requesting = false
   let disposed = false
 
   async function requestWakeLock() {
     if (disposed || document.visibilityState !== 'visible') return
-    const wakeLock = (navigator as WakeLockNavigator).wakeLock
-    if (!wakeLock || sentinel) return
+    if (!navigator.wakeLock || sentinel || requesting) return
 
+    requesting = true
     try {
-      sentinel = await wakeLock.request('screen')
+      const lock = await navigator.wakeLock.request('screen')
+      if (disposed || document.visibilityState !== 'visible') {
+        await lock.release()
+        return
+      }
+      sentinel = lock
       sentinel.addEventListener('release', handleRelease)
     } catch {
       sentinel = null
+    } finally {
+      requesting = false
     }
   }
 

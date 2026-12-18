@@ -408,48 +408,27 @@ func (s *Service) runBitgetAlphaWithRetry(ctx context.Context) {
 		s.ingestStatus.set("alpha_poll", "connected")
 		slog.Info("bitget alpha ticker ws connect", "symbols", symbols, "product_type", s.cfg.Alpha.ProductType, "resolve_interval", resolveInterval)
 
-		streamCtx, streamCancel := context.WithCancel(ctx)
-		resolveTicker := time.NewTicker(resolveInterval)
-		wsDone := make(chan error, 1)
-		go func() {
-			wsDone <- bitget.StreamTicker(streamCtx, s.cfg.Alpha.ProductType, symbols, func(t bitget.Ticker) {
-				for _, item := range s.currentBitgetItems() {
-					if item.Symbol == t.Symbol {
-						s.onBitgetAlphaTicker(item, t)
-						s.providerHealth.ReportSuccess(s.alphaProviderName(), time.Since(t.UpdatedAt))
-						s.markAlphaProviderUsed(s.alphaProviderName())
-						return
-					}
+		// Each subscription lasts until the next symbol refresh or an earlier disconnect.
+		streamCtx, streamCancel := context.WithTimeout(ctx, resolveInterval)
+		wsErr := bitget.StreamTicker(streamCtx, s.cfg.Alpha.ProductType, symbols, func(t bitget.Ticker) {
+			for _, item := range s.currentBitgetItems() {
+				if item.Symbol == t.Symbol {
+					s.onBitgetAlphaTicker(item, t)
+					s.providerHealth.ReportSuccess(s.alphaProviderName(), time.Since(t.UpdatedAt))
+					s.markAlphaProviderUsed(s.alphaProviderName())
+					return
 				}
-			})
-		}()
-
-		var wsErr error
-		refresh := false
-		select {
-		case <-ctx.Done():
-			streamCancel()
-			resolveTicker.Stop()
-			<-wsDone
-			s.alphaStatus.Store("disconnected")
-			s.ingestStatus.set("alpha_poll", "disconnected")
-			return
-		case <-resolveTicker.C:
-			streamCancel()
-			resolveTicker.Stop()
-			wsErr = <-wsDone
-			refresh = true
-			slog.Info("bitget alpha resolve refresh", "product_type", s.cfg.Alpha.ProductType)
-		case wsErr = <-wsDone:
-			resolveTicker.Stop()
-		}
+			}
+		})
+		streamCancel()
 
 		if ctx.Err() != nil {
 			s.alphaStatus.Store("disconnected")
 			s.ingestStatus.set("alpha_poll", "disconnected")
 			return
 		}
-		if refresh {
+		if streamCtx.Err() == context.DeadlineExceeded {
+			slog.Info("bitget alpha resolve refresh", "product_type", s.cfg.Alpha.ProductType)
 			continue
 		}
 

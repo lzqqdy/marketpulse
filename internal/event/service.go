@@ -16,6 +16,7 @@ import (
 	"github.com/lzqqdy/marketpulse/internal/config"
 	eventmigrate "github.com/lzqqdy/marketpulse/internal/event/migrate"
 	"github.com/lzqqdy/marketpulse/internal/marketdata"
+	"github.com/lzqqdy/marketpulse/internal/platform/ws"
 )
 
 // Service is the public event module facade.
@@ -155,11 +156,10 @@ func (s *service) ServeWS(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
+	cleanup := ws.CloseOnCancel(r.Context(), conn)
+	defer cleanup()
 	s.hub.Register(conn)
-	defer func() {
-		s.hub.Unregister(conn)
-		_ = conn.Close()
-	}()
+	defer s.hub.Unregister(conn)
 	_ = conn.SetReadDeadline(time.Now().Add(90 * time.Second))
 	conn.SetPongHandler(func(string) error {
 		_ = conn.SetReadDeadline(time.Now().Add(90 * time.Second))

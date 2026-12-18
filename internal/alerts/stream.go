@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/lzqqdy/marketpulse/internal/platform/ws"
 	"github.com/lzqqdy/marketpulse/internal/users"
 )
 
@@ -44,6 +45,8 @@ func (s *StreamServer) ServeWS(w http.ResponseWriter, r *http.Request, token str
 	if err != nil {
 		return
 	}
+	cleanup := ws.CloseOnCancel(r.Context(), conn)
+	defer cleanup()
 	hub := s.Alerts.Hub()
 	if hub != nil {
 		hub.Register(userID, conn)

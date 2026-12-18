@@ -178,7 +178,7 @@ func StreamTicker(ctx context.Context, productType string, symbols []string, onT
 	if len(args) == 0 {
 		return fmt.Errorf("bitget ticker ws: no symbols")
 	}
-	return stream(ctx, args, func(msg wsMessage) {
+	return stream(ctx, wsURL, args, func(msg wsMessage) {
 		if msg.Arg.Channel != "ticker" {
 			return
 		}
@@ -200,7 +200,7 @@ func StreamKline(ctx context.Context, productType, symbol, interval string, onCa
 		return err
 	}
 	args := []wsArg{{InstType: productType, Channel: channel, InstID: strings.ToUpper(strings.TrimSpace(symbol))}}
-	return stream(ctx, args, func(msg wsMessage) {
+	return stream(ctx, wsURL, args, func(msg wsMessage) {
 		if msg.Arg.Channel != channel {
 			return
 		}
@@ -361,24 +361,20 @@ func parseTickers(rows []tickerRaw) map[string]Ticker {
 	return out
 }
 
-func stream(ctx context.Context, args []wsArg, onMessage func(wsMessage)) error {
+func stream(ctx context.Context, endpoint string, args []wsArg, onMessage func(wsMessage)) error {
 	dialer := websocket.Dialer{HandshakeTimeout: 15 * time.Second}
-	conn, _, err := dialer.DialContext(ctx, wsURL, http.Header{})
+	conn, _, err := dialer.DialContext(ctx, endpoint, http.Header{})
 	if err != nil {
 		return fmt.Errorf("bitget ws dial: %w", err)
 	}
 	defer conn.Close()
+	// Interrupt blocked reads and writes even if the peer never acknowledges a close frame.
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
 	if err := conn.WriteJSON(map[string]any{"op": "subscribe", "args": args}); err != nil {
 		return fmt.Errorf("bitget ws subscribe: %w", err)
 	}
 	done := make(chan struct{})
-	go func() {
-		select {
-		case <-ctx.Done():
-			_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
-		case <-done:
-		}
-	}()
 	defer close(done)
 	pingTicker := time.NewTicker(25 * time.Second)
 	defer pingTicker.Stop()
@@ -391,6 +387,7 @@ func stream(ctx context.Context, args []wsArg, onMessage func(wsMessage)) error 
 				return
 			case <-pingTicker.C:
 				if err := conn.WriteMessage(websocket.TextMessage, []byte("ping")); err != nil {
+					_ = conn.Close()
 					return
 				}
 			}
