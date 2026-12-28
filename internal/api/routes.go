@@ -96,6 +96,7 @@ func RegisterMarketRoutes(r *gin.Engine, h *Handler) {
 	market.GET("/center", h.MarketCenter)
 	market.GET("/center/heatmap", h.MarketCenterHeatmap)
 	market.GET("/expressnews", h.ExpressNews)
+	market.GET("/calendar", h.Calendar)
 
 	ws := r.Group("/ws/v1/market")
 	ws.GET("/stream", h.StreamWS)

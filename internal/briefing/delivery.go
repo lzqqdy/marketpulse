@@ -371,6 +371,21 @@ func digest(r Report, p *Personal, amounts bool) (string, string) {
 	if len(r.Events) > 0 {
 		lines = append(lines, "异动 · "+r.Events[0].Title)
 	}
+	if len(r.Calendar) > 0 {
+		heading := "今日关注"
+		if r.Edition == "evening" {
+			heading = "今晚关注"
+		}
+		lines = append(lines, heading+"（北京时间）")
+		for _, item := range r.Calendar {
+			at := time.Unix(item.Time, 0).In(beijing)
+			stamp := at.Format("15:04")
+			if at.Day() != time.Unix(r.Cutoff, 0).In(beijing).Day() {
+				stamp = "次日 " + stamp
+			}
+			lines = append(lines, stamp+" "+item.Title)
+		}
+	}
 	for _, h := range r.News[:min(3, len(r.News))] {
 		lines = append(lines, h.Provider+" · "+h.Title)
 	}

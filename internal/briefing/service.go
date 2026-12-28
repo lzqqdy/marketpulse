@@ -141,7 +141,7 @@ func (s *Service) publish(ctx context.Context, end time.Time) error {
 		return errors.New("no public data for edition")
 	}
 	aiCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	report := Report{Issue: issue, Facts: facts, Summary: summarize(aiCtx, s.ai, issue, facts)}
+	report := Report{Issue: issue, Facts: facts, Calendar: s.upcoming(end), Summary: summarize(aiCtx, s.ai, issue, facts)}
 	cancel()
 	payload, err := json.Marshal(report)
 	if err != nil {

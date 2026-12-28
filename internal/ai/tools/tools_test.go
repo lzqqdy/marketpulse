@@ -11,6 +11,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/lzqqdy/marketpulse/internal/marketdata"
 	"github.com/lzqqdy/marketpulse/internal/marketdata/binance"
+	"github.com/lzqqdy/marketpulse/internal/marketdata/calendar"
 	"github.com/lzqqdy/marketpulse/internal/marketdata/expressnews"
 	"github.com/lzqqdy/marketpulse/internal/marketdata/marketcenter"
 	"github.com/lzqqdy/marketpulse/internal/marketdata/store"
@@ -121,6 +122,13 @@ func (s *stubMD) IndexKlines(id, interval string, limit int) (marketdata.KlineRe
 	s.klineCalls = append(s.klineCalls, "index:"+id)
 	return s.indexKlines, s.indexKlineErr
 }
+func (s *stubMD) Calendar() (calendar.Response, error) {
+	return calendar.Response{}, calendar.ErrDisabled
+}
+func (s *stubMD) CalendarWeek(context.Context, string) (calendar.Response, error) {
+	return calendar.Response{}, calendar.ErrDisabled
+}
+
 func (s *stubMD) MarketCenter(market string) (marketcenter.CenterResponse, error) {
 	s.center.Market = market
 	return s.center, nil

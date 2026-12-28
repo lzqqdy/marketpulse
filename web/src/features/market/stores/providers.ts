@@ -28,9 +28,10 @@ export const useProviderStore = defineStore('providers', () => {
       alpha: '美股参考',
       market: '行情中心',
       news: '财经快讯',
+      calendar: '财经日历',
       other: '其他',
     }
-    const order = ['crypto', 'index', 'forex', 'macro', 'derivatives', 'alpha', 'market', 'news', 'other']
+    const order = ['crypto', 'index', 'forex', 'macro', 'derivatives', 'alpha', 'market', 'news', 'calendar', 'other']
     const bucket = new Map<string, ProviderHealth[]>()
     for (const provider of providers.value) {
       const key = provider.category || 'other'

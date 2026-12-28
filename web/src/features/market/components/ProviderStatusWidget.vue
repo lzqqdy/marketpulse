@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Newspaper } from '@lucide/vue'
+import { CalendarDays, Newspaper } from '@lucide/vue'
+import CalendarDrawer from './CalendarDrawer.vue'
 import BriefingDrawer from '@/features/briefing/BriefingDrawer.vue'
 import { briefing } from '@/features/briefing/api'
 import { useRouter } from 'vue-router'
@@ -18,6 +19,8 @@ const auth = useAuthStore()
 const router = useRouter()
 const open = ref(false)
 const eventsOpen = ref(false)
+const calendarTimes = ref<number[]>()
+const calendarEnabled = computed(() => (marketStore.ingestHealth?.ingest?.calendar ?? 'disabled') !== 'disabled')
 const briefingOpen = ref(false)
 const briefingEnabled = computed(() => marketStore.ingestHealth?.briefing === 'enabled')
 const unread = ref(0)
@@ -65,6 +68,7 @@ const categoryText: Record<string, string> = {
   alpha: '美股参考',
   market: '行情中心',
   news: '财经快讯',
+  calendar: '财经日历',
   other: '其他',
 }
 
@@ -128,6 +132,11 @@ function toggleEvents() {
   open.value = false
   eventsOpen.value = !eventsOpen.value
 }
+
+function openCalendar(times: number[] = []) {
+  open.value = eventsOpen.value = briefingOpen.value = false
+  calendarTimes.value = times
+}
 </script>
 
 <template>
@@ -158,6 +167,10 @@ function toggleEvents() {
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M13 2v8h6l-8 12v-8H5l8-12Z" />
         </svg>
+      </button>
+      <button v-if="calendarEnabled" type="button" class="dock-btn" :class="{ active: !!calendarTimes }"
+        aria-label="财经日历" title="财经日历" @click="openCalendar()">
+        <CalendarDays />
       </button>
       <button v-if="briefingEnabled" type="button" class="dock-btn" :class="{ active: briefingOpen }"
         :aria-label="unread ? '观澜日报，' + unread + ' 期未读' : '观澜日报'" title="观澜日报"
@@ -236,7 +249,8 @@ function toggleEvents() {
     </div>
 
     <EventPanel :open="eventsOpen" @close="eventsOpen = false" />
-    <BriefingDrawer v-if="briefingOpen" @close="briefingOpen = false" @read="unread = Math.max(0, unread - 1)" />
+    <CalendarDrawer v-if="calendarEnabled && calendarTimes" :initial-times="calendarTimes" @close="calendarTimes = undefined" />
+    <BriefingDrawer v-if="briefingOpen" @close="briefingOpen = false" @calendar="openCalendar" @read="unread = Math.max(0, unread - 1)" />
   </aside>
 </template>
 

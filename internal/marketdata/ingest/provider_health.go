@@ -7,6 +7,9 @@ import (
 )
 
 const (
+	CalendarProvider = "baidu_calendar"
+	// The calendar refreshes every 15 minutes outside release windows.
+	CalendarStaleAfter  = 30 * time.Minute
 	ProviderHealthy     = "healthy"
 	ProviderStale       = "stale"
 	ProviderCircuitOpen = "circuit_open"
@@ -95,6 +98,7 @@ func defaultProviderDefs(alphaEnabled bool, alphaProvider string, baiduEnabled b
 		{Name: "binance_liquidations", Label: "Binance Liquidations", Category: "derivatives", Role: "auxiliary", StaleAfter: 3 * time.Minute},
 		{Name: "baidu_market_center", Label: "Baidu Market Center", Category: "market", Role: "auxiliary", StaleAfter: 5 * time.Minute, Disabled: !baiduEnabled},
 		{Name: "baidu_expressnews", Label: "Baidu Express News", Category: "news", Role: "auxiliary", StaleAfter: 3 * time.Minute, Disabled: !baiduEnabled},
+		{Name: CalendarProvider, Label: "百度财经日历", Category: "calendar", Role: "auxiliary", StaleAfter: CalendarStaleAfter, Disabled: !baiduEnabled},
 		{Name: "odaily_expressnews", Label: "Odaily Crypto News", Category: "news", Role: "auxiliary", StaleAfter: 3 * time.Minute},
 	}
 	if alphaProvider == "binance" {
@@ -231,6 +235,10 @@ func computedProviderStatus(row ProviderHealth, now time.Time) string {
 	}
 	if row.CircuitOpen {
 		return ProviderCircuitOpen
+	}
+	// A failed weekly fetch can leave a usable today-only snapshot, even on startup.
+	if row.Name == CalendarProvider && row.FailCount > 0 && (row.CurrentUsed || row.LastSuccessAt > 0) {
+		return ProviderStale
 	}
 	if row.LastSuccessAt == 0 {
 		if row.Role == "fallback" {

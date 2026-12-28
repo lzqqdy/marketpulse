@@ -49,8 +49,45 @@ func edition(t time.Time) string {
 type Report struct {
 	Issue
 	Facts
-	Summary  string    `json:"summary,omitempty"`
-	Personal *Personal `json:"personal,omitempty"`
+	Calendar []CalendarItem `json:"calendar,omitempty"`
+	Summary  string         `json:"summary,omitempty"`
+	Personal *Personal      `json:"personal,omitempty"`
+}
+
+// Store only the announced schedule in the issue, separate from the market
+// observations used for the AI summary. Old issues never read the live calendar.
+type CalendarItem struct {
+	Time  int64  `json:"time"`
+	Title string `json:"title"`
+}
+
+func (s *Service) upcoming(end time.Time) []CalendarItem {
+	data, err := s.market.Calendar()
+	if err != nil || data.FetchedAt > end.Add(deliveryWindow).Unix() {
+		return nil
+	}
+	local := end.In(beijing)
+	tomorrow := time.Date(local.Year(), local.Month(), local.Day()+1, 0, 0, 0, 0, beijing).Unix()
+	var items []CalendarItem
+	for _, priority := range []int{3, 2} {
+		for _, e := range data.Events {
+			if e.Importance != priority || e.Time < end.Unix() || e.Time >= end.Add(12*time.Hour).Unix() {
+				continue
+			}
+			if (e.Time < tomorrow && data.Stale) || (e.Time >= tomorrow && data.WeekStale) {
+				continue
+			}
+			items = append(items, CalendarItem{Time: e.Time, Title: e.Title})
+			if len(items) == 3 {
+				break
+			}
+		}
+		if len(items) == 3 {
+			break
+		}
+	}
+	sort.SliceStable(items, func(i, j int) bool { return items[i].Time < items[j].Time })
+	return items
 }
 
 // Facts is the complete allowlist of data sent to the summarizer.

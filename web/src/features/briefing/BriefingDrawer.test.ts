@@ -70,6 +70,17 @@ it('marks just the opened issue read, masks amounts again on issue change, and o
   expect(briefing.read).toHaveBeenCalledTimes(1)
 })
 
+it('shows the stored calendar with the correct day in each edition', async () => {
+  const cutoff = Date.parse('2026-12-31T20:00:00+08:00') / 1000
+  vi.mocked(briefing.get).mockResolvedValueOnce({
+    ...example, edition: 'evening', cutoff, calendar: [{ time: cutoff + 6 * 3600, title: '美联储利率决议' }],
+  })
+  await mount()
+  expect(document.body.textContent).toContain('今晚关注')
+  expect(document.body.textContent).toContain('次日 02:00')
+  expect(document.body.textContent).toContain('美联储利率决议')
+})
+
 it('previews the public report without changing subscriptions or read state', async () => {
   vi.mocked(briefing.preview).mockResolvedValue(null)
   await mount(false, sub)

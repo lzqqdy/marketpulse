@@ -14,6 +14,7 @@ import (
 	"github.com/lzqqdy/marketpulse/internal/event"
 	"github.com/lzqqdy/marketpulse/internal/marketdata"
 	"github.com/lzqqdy/marketpulse/internal/marketdata/binance"
+	"github.com/lzqqdy/marketpulse/internal/marketdata/calendar"
 	"github.com/lzqqdy/marketpulse/internal/marketdata/expressnews"
 	"github.com/lzqqdy/marketpulse/internal/marketdata/marketcenter"
 	"github.com/lzqqdy/marketpulse/internal/portfolio"
@@ -55,11 +56,64 @@ func (m testMarket) IndexKlinesContext(_ context.Context, _ string, _ string, _ 
 func (m testMarket) ExpressNews(string, int, int, int) (expressnews.Response, error) {
 	return expressnews.Response{}, nil
 }
+func (m testMarket) Calendar() (calendar.Response, error) {
+	return calendar.Response{}, calendar.ErrUnavailable
+}
+
 func (m testMarket) MarketCenter(string) (marketcenter.CenterResponse, error) {
 	return marketcenter.CenterResponse{FetchedAt: m.end.Unix(), ChgDiagram: marketcenter.ChgDiagram{Up: 100, Down: 400}}, nil
 }
 
 type staleMarket struct{ testMarket }
+
+type calendarMarket struct {
+	testMarket
+	data calendar.Response
+}
+
+func (m calendarMarket) Calendar() (calendar.Response, error) { return m.data, nil }
+
+func TestCalendarInBriefing(t *testing.T) {
+	end := time.Date(2026, 12, 31, 20, 0, 0, 0, beijing)
+	at := func(h int) int64 { return end.Add(time.Duration(h) * time.Hour).Unix() }
+	source := calendarMarket{data: calendar.Response{FetchedAt: at(0), Events: []calendar.Event{
+		{Time: at(-1), Title: "已过期", Importance: 3},
+		{Time: at(0), Title: "PMI", Importance: 2},
+		{Time: at(1), Title: "PPI", Importance: 2},
+		{Time: at(2), Title: "GDP", Importance: 2},
+		{Time: at(6), Title: "美联储利率决议", Importance: 3},
+		{Time: at(12), Title: "下一期", Importance: 3},
+	}}}
+	s := Service{market: &source}
+	items := s.upcoming(end)
+	if len(items) != 3 || items[0].Title != "PMI" || items[1].Title != "PPI" || items[2].Title != "美联储利率决议" {
+		t.Fatalf("wrong priority or window: %+v", items)
+	}
+	_, body := digest(Report{Issue: Issue{Edition: "evening", Cutoff: end.Unix()}, Calendar: items}, nil, false)
+	if !strings.Contains(body, "今晚关注") || !strings.Contains(body, "次日 02:00 美联储利率决议") {
+		t.Fatal(body)
+	}
+	source.data.WeekStale = true
+	if got := s.upcoming(end); len(got) != 3 || got[2].Title != "GDP" {
+		t.Fatalf("expected only fresh same-day events: %+v", got)
+	}
+	source.data.Stale = true
+	if len(s.upcoming(end)) != 0 {
+		t.Fatal("stale events in report")
+	}
+	source.data.WeekStale = false
+	if got := s.upcoming(end); len(got) != 1 || got[0].Title != "美联储利率决议" {
+		t.Fatalf("expected only the fresh next-day event: %+v", got)
+	}
+	source.data.Stale = false
+	source.data.FetchedAt = at(12)
+	if len(s.upcoming(end)) != 0 {
+		t.Fatal("backfilled a past report with a later calendar")
+	}
+	if got := s.upcoming(end.Add(12 * time.Hour)); len(got) != 1 || got[0].Title != "下一期" {
+		t.Fatalf("morning: %+v", got)
+	}
+}
 
 func (m staleMarket) IndexKlinesContext(ctx context.Context, id, interval string, limit int) (marketdata.KlineResponse, error) {
 	rows, err := m.testMarket.IndexKlinesContext(ctx, id, interval, limit)

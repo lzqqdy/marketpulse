@@ -7,7 +7,7 @@ import { useMarketStore } from '@/features/market/stores/market'
 import { briefing, type Issue, type Quote, type Report, type Subscription } from './api'
 
 const props = defineProps<{ preview?: Subscription }>()
-const emit = defineEmits<{ close: []; read: [] }>()
+const emit = defineEmits<{ close: []; read: []; calendar: [times: number[]] }>()
 const auth = useAuthStore()
 const chart = useChartStore()
 const market = useMarketStore()
@@ -192,6 +192,16 @@ onUnmounted(() => { active = false })
               <button v-if="!preview && item.symbol && item.symbol !== 'MARKET'" class="link"
                 @click="openMoment(item.symbol, item.id, item.time)">查看 {{ item.symbol }} K 线 <ArrowUpRight :size="14" /></button>
             </details>
+          </section>
+
+          <section v-if="report.calendar?.length">
+            <h2>{{ morning ? '今日关注' : '今晚关注' }}</h2>
+            <p v-for="item in report.calendar" :key="item.time + item.title">
+              <time>{{ date(item.time).slice(0, 10) !== date(report.cutoff).slice(0, 10) ? '次日 ' : '' }}{{ date(item.time).slice(11) }}</time>
+              {{ item.title }}
+            </p>
+            <button v-if="!preview && (market.ingestHealth?.ingest?.calendar ?? 'disabled') !== 'disabled'"
+              type="button" class="link" @click="emit('calendar', report.calendar.map(item => item.time))">查看财经日历 <ArrowUpRight :size="14" /></button>
           </section>
 
           <section v-if="report.news.length">

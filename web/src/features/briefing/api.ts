@@ -23,6 +23,7 @@ export interface Personal {
 
 export interface Report extends Issue {
   summary?: string
+  calendar?: { time: number; title: string }[]
   quotes: Quote[]
   breadth?: { up: number; down: number; sector?: string; sectorChange: number; flowName?: string; flow?: string }
   events: { id: string; title: string; description: string; symbol?: string; time: number }[]

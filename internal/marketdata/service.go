@@ -13,6 +13,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/lzqqdy/marketpulse/internal/config"
 	"github.com/lzqqdy/marketpulse/internal/marketdata/binance"
+	"github.com/lzqqdy/marketpulse/internal/marketdata/calendar"
 	"github.com/lzqqdy/marketpulse/internal/marketdata/expressnews"
 	"github.com/lzqqdy/marketpulse/internal/marketdata/ingest"
 	"github.com/lzqqdy/marketpulse/internal/marketdata/ingest/alpha"
@@ -71,6 +72,8 @@ type MarketDataService interface {
 	MarketCenter(market string) (marketcenter.CenterResponse, error)
 	MarketCenterHeatmap(market, sortKey string) (marketcenter.Heatmap, error)
 	ExpressNews(tag string, pn, rn, filterByUserStocks int) (expressnews.Response, error)
+	Calendar() (calendar.Response, error)
+	CalendarWeek(ctx context.Context, start string) (calendar.Response, error)
 }
 
 // Service wires the market data read model, ingestion, and streaming layers.
@@ -82,6 +85,7 @@ type Service struct {
 	ingest       *ingest.Service
 	marketCenter *marketcenter.Client
 	expressNews  *expressnews.Client
+	calendar     *calendar.Client
 }
 
 // New creates a complete market data service.
@@ -106,11 +110,13 @@ func NewWithStore(cfg *config.Config, st *store.MarketStore) *Service {
 		ingest:       ingestSvc,
 		marketCenter: center,
 		expressNews:  news,
+		calendar:     calendar.NewClient(ingest.BaiduConfigFrom(cfg), reporter),
 	}
 }
 
 func (s *Service) Start(ctx context.Context) {
 	s.ingest.Start(ctx)
+	s.calendar.Start(ctx)
 	if s.marketCenter != nil {
 		s.marketCenter.Start(ctx)
 	}
@@ -185,7 +191,16 @@ func (s *Service) IngestStatus() map[string]string {
 	if s.expressNews != nil {
 		out["expressnews"] = s.expressNews.IngestStatus()
 	}
+	out["calendar"] = s.calendar.Status()
 	return out
+}
+
+func (s *Service) Calendar() (calendar.Response, error) {
+	return s.calendar.Snapshot()
+}
+
+func (s *Service) CalendarWeek(ctx context.Context, start string) (calendar.Response, error) {
+	return s.calendar.Week(ctx, start)
 }
 
 func (s *Service) StreamClientCount() int {

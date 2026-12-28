@@ -22,6 +22,7 @@ The market data boundary is `internal/marketdata`. Other future modules should c
 | US stock reference quotes | Bitget USDT-FUTURES | Binance Alpha | REST bootstrap + WS live, REST fallback | `internal/marketdata/ingest/bitget`, `internal/marketdata/ingest/alpha` |
 | US stock reference K lines | Bitget USDT-FUTURES | Binance Alpha | REST history, WS/poll live | `internal/marketdata/service.go`, `internal/marketdata/stream/kline.go` |
 | Market center (A/HK/US) | Baidu Finance | None | REST on-demand + TTL cache | `internal/marketdata/marketcenter` |
+| Economic calendar (CN/US) | Baidu Finance | Last successful in-memory snapshot | REST poll | `internal/marketdata/calendar` |
 
 ## Provider Health Names
 
@@ -51,9 +52,16 @@ Current provider names:
 | `binance_alpha` | Binance Alpha | US stock reference fallback |
 | `baidu_market_center` | Baidu Market Center | Market center panel auxiliary |
 | `baidu_expressnews` | Baidu Express News | 7×24 finance express news auxiliary |
+| `baidu_calendar` | 百度财经日历 | Economic calendar auxiliary, shared by the dashboard and daily briefings |
 | `odaily_expressnews` | Odaily | Crypto 7×24 flash news (`tag=币圈`) |
 
 The `alpha` category is a legacy internal/API name for the "US stock reference" panel. UI text should call it `美股参考`.
+
+## Economic Calendar
+
+`GET /api/v1/market/calendar` reads a shared 15-day snapshot centered on today in Beijing. With `?start=YYYY-MM-DD` it returns seven consecutive days starting on that date. Scroll requests use a separate in-memory cache of up to 32 weeks with a six-hour lifetime. They do not update the live snapshot or its health. The calendar follows the existing `ingest.baidu.enabled` switch. The upstream `/sapi/v1/financecalendar` uses `cate=economic_data`, `start_date`, `end_date` and zero-based pages per date.
+
+The full schedule refreshes every six hours and at Beijing midnight. Today's schedule refreshes every 15 minutes, or every 30 seconds from five minutes before a release until ten minutes after. If a full refresh fails, the client retries today separately and keeps the last schedule for the remaining days. `stale` applies to today and `weekStale` to the remaining days. Briefings skip events from the affected dates. Provider health reports a delay while serving cached or partial data after a failure.
 
 ## Crypto Spot Quotes
 

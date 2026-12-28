@@ -71,6 +71,7 @@ curl -s http://127.0.0.1:8080/api/v1/market/snapshot
 | 行情中心 | A 股、港股、美股涨跌分布、资金流、热门板块，热力图支持按涨跌幅排序 |
 | 美股参考 | 美股及 ETF 报价与 Bitget USDT 合约参考价分栏展示，Binance Alpha 备用 |
 | 7×24 快讯 | 百度财经快讯瀑布流 |
+| 财经日历 | 中美重点经济数据时间轴，默认展示北京时间今天及前后各七天，上下滑动按周翻页。观澜早晚报选取未来 12 小时最多三组事件 |
 | 市场异动 | 聚合加密市场异常信号，提供异动时间线、公开 REST 和 WebSocket 接口（需 `mysql` + `event.enabled`） |
 | K 线抽屉 | lightweight-charts，crypto/alpha WS 实时，指数 REST |
 | 数据源健康 | Provider 状态面板，30s 轮询 |
