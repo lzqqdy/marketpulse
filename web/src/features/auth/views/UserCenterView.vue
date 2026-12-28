@@ -9,9 +9,11 @@ import MetricHelp from '@/components/MetricHelp.vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { compressAvatar } from '@/features/auth/utils/compressImage'
 import AssetCenterPanel from '@/features/portfolio/AssetCenterPanel.vue'
+import BriefingSettings from '@/features/briefing/BriefingSettings.vue'
+import { fetchHealthz, type HealthzResponse } from '@/features/market/api/http'
 import { useThemeStore } from '@/stores/theme'
 
-type UserTab = 'profile' | 'alerts' | 'portfolio' | 'settings'
+type UserTab = 'profile' | 'alerts' | 'portfolio' | 'settings' | 'briefing'
 
 const BASE_TABS: { id: UserTab; label: string }[] = [
   { id: 'portfolio', label: '资产中心' },
@@ -24,10 +26,14 @@ const themeStore = useThemeStore()
 const router = useRouter()
 const route = useRoute()
 const isAdmin = ref(false)
+const health = ref<HealthzResponse>()
+const checkingBriefing = ref(true)
 
 const TABS = computed(() => {
-  if (!isAdmin.value) return BASE_TABS
-  return [...BASE_TABS, { id: 'settings' as const, label: '系统设置' }]
+  const tabs = [...BASE_TABS]
+  if (health.value?.briefing === 'enabled') tabs.splice(2, 0, { id: 'briefing', label: '日报订阅' })
+  if (isAdmin.value) tabs.push({ id: 'settings', label: '系统设置' })
+  return tabs
 })
 
 const TAB_IDS = computed(() => new Set<UserTab>(TABS.value.map((t) => t.id)))
@@ -66,6 +72,7 @@ const pwd = reactive({
 const themeLabel = computed(() => (themeStore.mode === 'dark' ? '切换浅色模式' : '切换深色模式'))
 
 onMounted(async () => {
+  void fetchHealthz().then(result => { health.value = result }).catch(() => {}).finally(() => { checkingBriefing.value = false })
   await auth.refreshMe()
   syncForm()
   if (auth.token) {
@@ -202,7 +209,8 @@ function goHome() {
     </div>
 
     <div class="user-body">
-      <template v-if="activeTab === 'profile'">
+      <p v-if="route.params.tab === 'briefing' && checkingBriefing">正在读取订阅…</p>
+      <template v-else-if="activeTab === 'profile'">
         <section class="user-card">
           <div class="card-head">
             <button
@@ -290,6 +298,8 @@ function goHome() {
         <AlertRulesPanel />
         <AlertDeliveriesPanel />
       </template>
+
+      <BriefingSettings v-else-if="activeTab === 'briefing'" :key="auth.token" :portfolio="health?.portfolio === 'enabled'" />
 
       <template v-else-if="activeTab === 'settings' && isAdmin">
         <SystemSettingsPanel />

@@ -295,7 +295,7 @@ watch(showFab, enabled => { if (!enabled) closeDrawer() })
 watch(() => chart.reviewRequest, request => {
   if (!request) return
   chart.reviewRequest = null
-  if (!showFab.value || !chart.visible) return
+  if (!showFab.value || (!chart.visible && !request.briefing)) return
   open.value = true
   historyOpen.value = renaming.value = false
   if (!auth.token) return
@@ -303,7 +303,7 @@ watch(() => chart.reviewRequest, request => {
   reset()
   selectedEvidence.value = null
   followBottom.value = true
-  void send(auth.token, request.prompt, buildContext(), request.event ? 'event_review' : 'symbol_review')
+  void send(auth.token, request.prompt, buildContext(), request.briefing ? 'market_brief' : request.event ? 'event_review' : 'symbol_review')
 }, { immediate: true })
 
 async function onSend(text?: string) {

@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -113,6 +114,11 @@ func (h *Handler) UpdateMe(c *gin.Context) {
 	if err != nil {
 		writeUsersError(c, err)
 		return
+	}
+	if h.Briefing != nil && req.WechatPushToken != nil {
+		if err := h.Briefing.RevokeChangedToken(c.Request.Context(), user.ID, *req.WechatPushToken); err != nil {
+			slog.Warn("briefing amount grant cleanup failed")
+		}
 	}
 	c.JSON(http.StatusOK, user)
 }

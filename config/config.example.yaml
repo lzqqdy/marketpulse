@@ -78,6 +78,11 @@ portfolio:
   daily_timezone: Asia/Shanghai
   default_usdt_cny: 6.5
 
+# 观澜日报（需 mysql + users，固定北京时间 08:00 / 20:00；AI 可选）
+briefing:
+  enabled: false
+  auto_migrate: true
+
 # AI 行情助手（需 mysql + users + api_key；见 specs/007-ai-assistant）
 # 密钥可用环境变量 MARKETPULSE_AI_API_KEY 或 DEEPSEEK_API_KEY，勿提交真实 key
 ai:

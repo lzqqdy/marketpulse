@@ -46,6 +46,13 @@ async function openEvent(id: string, fromChart = true) {
   scroll.value?.querySelector('.event.active')?.scrollIntoView({ block: 'nearest' })
 }
 
+watch(bars, times => {
+  if (chart.focusEvent && times.has(chart.focusEvent)) {
+    void openEvent(chart.focusEvent, false)
+    chart.focusEvent = ''
+  }
+}, { flush: 'post' })
+
 function openRule(id?: number) {
   tab.value = 'alerts'
   alerts.value?.edit(id)

@@ -12,6 +12,7 @@ export interface HealthzResponse {
   portfolio?: string
   ai?: string
   event?: string
+  briefing?: string
 }
 
 export async function fetchSnapshot(): Promise<MarketSnapshot> {

@@ -231,6 +231,15 @@ func mergeSymbols(existing []string, sym string) []string {
 	return append(append([]string{}, existing...), sym)
 }
 
+// DescribeSignals uses the same wording as live events for a historical set of signals.
+func DescribeSignals(sigs []EventSignal) (string, string) {
+	_, title, _, _ := matchTemplate(sigs)
+	if title == "" {
+		title = "市场异动"
+	}
+	return title, buildDescription(sigs)
+}
+
 func buildDescription(sigs []EventSignal) string {
 	parts := make([]string, 0, len(sigs))
 	for _, s := range sigs {

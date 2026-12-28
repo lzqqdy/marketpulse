@@ -43,6 +43,7 @@ func New(deps Deps) *Server {
 		Portfolio:   deps.Portfolio,
 		AI:          deps.AI,
 		Events:      deps.Events,
+		Briefing:    deps.Briefing,
 		Admin:       deps.Admin,
 		StartedAt:   time.Now().UTC(),
 	}

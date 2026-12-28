@@ -12,6 +12,7 @@ func Register(r *gin.Engine, h *Handler) {
 	RegisterPortfolioRoutes(r, h)
 	RegisterAIRoutes(r, h)
 	RegisterEventRoutes(r, h)
+	RegisterBriefingRoutes(r, h)
 	RegisterAdminRoutes(r, h)
 }
 

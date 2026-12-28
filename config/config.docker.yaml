@@ -63,6 +63,11 @@ portfolio:
   daily_timezone: Asia/Shanghai
   default_usdt_cny: 6.5
 
+# 观澜日报（需 mysql + users，固定北京时间 08:00 / 20:00；AI 可选）
+briefing:
+  enabled: false
+  auto_migrate: true
+
 ai:
   enabled: false
   auto_migrate: true

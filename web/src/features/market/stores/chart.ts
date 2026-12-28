@@ -33,7 +33,8 @@ export const useChartStore = defineStore('chart', () => {
   const candles = ref<Candle[]>([])
   const source = ref('')
   const wsLive = ref(false)
-  const reviewRequest = ref<{ prompt: string; event: boolean } | null>(null)
+  const reviewRequest = ref<{ prompt: string; event: boolean; briefing?: boolean } | null>(null)
+  const focusEvent = ref('')
 
   let disconnect: (() => void) | null = null
   let requestVersion = 0
@@ -136,6 +137,7 @@ export const useChartStore = defineStore('chart', () => {
   }
 
   function open(sym: string) {
+    focusEvent.value = ''
     const changed = kind.value !== 'crypto' || symbol.value !== sym
     kind.value = 'crypto'
     symbol.value = sym
@@ -220,6 +222,7 @@ export const useChartStore = defineStore('chart', () => {
 
   function close() {
     visible.value = false
+    focusEvent.value = ''
     reviewRequest.value = null
     teardownWs()
   }
@@ -250,6 +253,7 @@ export const useChartStore = defineStore('chart', () => {
     lastPrice,
     indexStale,
     reviewRequest,
+    focusEvent,
     quote,
     changePct,
     open,

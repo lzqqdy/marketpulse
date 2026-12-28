@@ -9,6 +9,30 @@ import { useInstrumentEvents } from './useInstrumentEvents'
 
 vi.mock('@/features/events/api', () => ({ fetchEvent: vi.fn(), fetchEvents: vi.fn() }))
 
+it('locates an archived briefing event outside the most recent page', async () => {
+  vi.useFakeTimers()
+  const scope = effectScope()
+  try {
+    setActivePinia(createPinia())
+    const chart = useChartStore()
+    chart.candles = [{ time: 3600 }] as Candle[]
+    chart.interval = '1h'
+    chart.focusEvent = 'archived'
+    vi.mocked(fetchEvents).mockResolvedValue({ items: [], limit: 50 })
+    vi.mocked(fetchEvent).mockResolvedValue({ id: 'archived', startTime: 3650, symbols: ['BTC'] } as MarketEventDetail)
+    const state = scope.run(() => useInstrumentEvents(() => true))!
+    await vi.advanceTimersByTimeAsync(0)
+    expect(state.bars.value.get('archived')).toBe(3600)
+    chart.focusEvent = ''
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(state.bars.value.get('archived')).toBe(3600)
+  } finally {
+    scope.stop()
+    vi.clearAllMocks()
+    vi.useRealTimers()
+  }
+})
+
 it('remaps events after interval changes, ignores late detail and stops refreshing on close', async () => {
   vi.useFakeTimers()
   const scope = effectScope()

@@ -8,6 +8,7 @@ import (
 	"github.com/lzqqdy/marketpulse/internal/alerts"
 	"github.com/lzqqdy/marketpulse/internal/ai"
 	"github.com/lzqqdy/marketpulse/internal/admin"
+	"github.com/lzqqdy/marketpulse/internal/briefing"
 	"github.com/lzqqdy/marketpulse/internal/config"
 	"github.com/lzqqdy/marketpulse/internal/event"
 	"github.com/lzqqdy/marketpulse/internal/marketdata"
@@ -25,6 +26,7 @@ type Handler struct {
 	Portfolio   portfolio.Service
 	AI          ai.Service
 	Events      event.Service
+	Briefing    *briefing.Service
 	Admin       *admin.Service
 	StartedAt   time.Time
 }
@@ -42,6 +44,7 @@ type HealthResponse struct {
 	Portfolio    string            `json:"portfolio,omitempty"`
 	AI           string            `json:"ai,omitempty"`
 	Event        string            `json:"event,omitempty"`
+	Briefing     string            `json:"briefing"`
 }
 
 func (h *Handler) Healthz(c *gin.Context) {
@@ -65,6 +68,10 @@ func (h *Handler) Healthz(c *gin.Context) {
 	if h.Events != nil && h.Events.Enabled() {
 		eventState = "enabled"
 	}
+	briefingState := "disabled"
+	if h.Briefing != nil {
+		briefingState = "enabled"
+	}
 	c.JSON(http.StatusOK, HealthResponse{
 		Status:       "ok",
 		UptimeSec:    int64(time.Since(h.StartedAt).Seconds()),
@@ -77,6 +84,7 @@ func (h *Handler) Healthz(c *gin.Context) {
 		Portfolio:    portfolioState,
 		AI:           aiState,
 		Event:        eventState,
+		Briefing:     briefingState,
 	})
 }
 

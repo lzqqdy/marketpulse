@@ -78,9 +78,20 @@ curl -s http://127.0.0.1:8080/api/v1/market/snapshot
 | 价格告警 | 规则评测 + 站内 / 邮箱 / PushPlus；标的含现货、指数、美股参考 |
 | 资产中心 | 持仓/本金、实时总览、日快照、报告图表（需 `mysql` + `users` + `portfolio.enabled`） |
 | AI 助手「观澜」 | 多轮对话、SSE 流式回答、工具执行进度、数据来源与时效提示 |
+| 观澜日报 | 首页查看早晚报和往期，用户中心按时段订阅站内提醒或微信 PushPlus |
 | 系统设置 | 管理员可在用户中心对比配置模板，以表单或 YAML 编辑配置，保存后重启 `marketd` 生效 |
 
 业务模块的开关和依赖见 [配置模板](./config/config.example.yaml)。启用用户中心后，可参考 [admin.txt.example](./admin.txt.example) 在 `marketd` 工作目录的 `admin.txt` 中填写管理员手机号。程序只读取首个非空、非注释行。
+
+### 启用观澜日报
+
+启用 MySQL、Redis 和用户中心后，将 `briefing.enabled` 设为 `true` 并重启。默认只为日报创建 [三张新表](./internal/briefing/schema.sql)。手动执行该 SQL 后可设置 `briefing.auto_migrate` 为 `false`。
+
+每天北京时间 08:00 和 20:00 各生成一份公共日报。重启会补建最近一期，超过 30 分钟不再补推。AI 未启用或摘要生成失败时发布数据版。启用 `event` 和 `portfolio` 可分别提供异动和个人资产信息。
+
+用户默认不订阅。微信复用账户资料中的 PushPlus Token。持仓信息需主动勾选，资产金额需单独授权才能发到微信，更换 Token 后需重新勾选。个人资产不参与公共 AI 摘要。
+
+站内消息优先投递。微信最多并发 4 个请求，明确可重试的失败间隔 1 分钟重试，含首次最多 3 次。超时或中断后无法确认结果的投递标为 `unknown`，不自动重发。
 
 ### 启用「观澜」
 

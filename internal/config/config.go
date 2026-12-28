@@ -19,6 +19,7 @@ type Config struct {
 	Users     UsersConfig     `yaml:"users"`
 	Alerts    AlertsConfig    `yaml:"alerts"`
 	Portfolio PortfolioConfig `yaml:"portfolio"`
+	Briefing  BriefingConfig  `yaml:"briefing"`
 	AI        AiConfig        `yaml:"ai"`
 	Event     EventConfig     `yaml:"event"`
 	SMTP      SMTPConfig      `yaml:"smtp"`
@@ -37,6 +38,11 @@ type Config struct {
 	AISkipReason string `yaml:"-"`
 	// EventSkipReason is set when event.enabled was requested but deps are missing.
 	EventSkipReason string `yaml:"-"`
+}
+
+type BriefingConfig struct {
+	Enabled     bool  `yaml:"enabled"`
+	AutoMigrate *bool `yaml:"auto_migrate"`
 }
 
 // AiConfig configures the optional AI chat assistant (requires mysql + users + api_key).
@@ -928,6 +934,9 @@ func (c *Config) applyEnv() {
 	}
 	if v := os.Getenv("MARKETPULSE_PORTFOLIO_ENABLED"); v != "" {
 		c.Portfolio.Enabled = parseEnvBool(v)
+	}
+	if v := os.Getenv("MARKETPULSE_BRIEFING_ENABLED"); v != "" {
+		c.Briefing.Enabled = parseEnvBool(v)
 	}
 	if v := os.Getenv("MARKETPULSE_AI_ENABLED"); v != "" {
 		c.AI.Enabled = parseEnvBool(v)

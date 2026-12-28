@@ -13,6 +13,7 @@ import (
 	"github.com/lzqqdy/marketpulse/internal/admin"
 	"github.com/lzqqdy/marketpulse/internal/ai"
 	"github.com/lzqqdy/marketpulse/internal/alerts"
+	"github.com/lzqqdy/marketpulse/internal/briefing"
 	"github.com/lzqqdy/marketpulse/internal/config"
 	"github.com/lzqqdy/marketpulse/internal/event"
 	"github.com/lzqqdy/marketpulse/internal/logging"
@@ -178,6 +179,11 @@ func run() int {
 		}
 	}
 
+	briefingSvc, err := briefing.Bootstrap(ctx, cfg, db, marketData, eventSvc, portfolioSvc, userSvc)
+	if err != nil {
+		slog.Error("bootstrap briefing", "err", err)
+		return 1
+	}
 	adminSvc := admin.New("admin.txt", *configPath, admin.DefaultExamplePath(*configPath))
 
 	srv := server.New(server.Deps{
@@ -189,6 +195,7 @@ func run() int {
 		Portfolio:   portfolioSvc,
 		AI:          aiSvc,
 		Events:      eventSvc,
+		Briefing:    briefingSvc,
 		Admin:       adminSvc,
 		Upload:      uploadStore,
 		MySQL:       db,

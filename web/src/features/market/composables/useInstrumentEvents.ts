@@ -22,11 +22,21 @@ export function useInstrumentEvents(enabled: () => boolean) {
     if (!time) return
     const controller = new AbortController()
     const { signal } = controller
+    const focus = chart.focusEvent
+    let pinned: MarketEventSummary | undefined
     let timer: ReturnType<typeof setTimeout>
     async function refresh() {
       try {
         const result = await fetchEvents({ symbol: chart.symbol, startTime: time, limit: 50 }, signal)
         if (signal.aborted) return
+        if (focus && !result.items.some(e => e.id === focus)) {
+          const ev = pinned ?? await fetchEvent(focus, signal).catch(() => null)
+          if (signal.aborted) return
+          if (ev?.symbols.includes(chart.symbol)) {
+            pinned = ev
+            result.items = [ev, ...result.items]
+          }
+        }
         rows.value = result.items
         error.value = ''
         if (!rows.value.some(e => e.id === selected.value)) selected.value = ''

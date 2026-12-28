@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { Newspaper } from '@lucide/vue'
+import BriefingDrawer from '@/features/briefing/BriefingDrawer.vue'
+import { briefing } from '@/features/briefing/api'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { useProviderStore } from '@/features/market/stores/providers'
@@ -15,6 +18,25 @@ const auth = useAuthStore()
 const router = useRouter()
 const open = ref(false)
 const eventsOpen = ref(false)
+const briefingOpen = ref(false)
+const briefingEnabled = computed(() => marketStore.ingestHealth?.briefing === 'enabled')
+const unread = ref(0)
+
+watch([briefingEnabled, () => auth.token], ([enabled, token], _, onCleanup) => {
+  unread.value = 0
+  briefingOpen.value = false
+  if (!enabled || !token) return
+  let active = true
+  async function refresh() {
+    try {
+      const result = await briefing.unread(token)
+      if (active) unread.value = result.count
+    } catch { /* Try again on the next poll. */ }
+  }
+  void refresh()
+  const timer = setInterval(refresh, 60000)
+  onCleanup(() => { active = false; clearInterval(timer) })
+}, { immediate: true })
 
 const eventsEnabled = computed(() => marketStore.ingestHealth?.event !== 'disabled')
 
@@ -137,6 +159,12 @@ function toggleEvents() {
           <path d="M13 2v8h6l-8 12v-8H5l8-12Z" />
         </svg>
       </button>
+      <button v-if="briefingEnabled" type="button" class="dock-btn" :class="{ active: briefingOpen }"
+        :aria-label="unread ? '观澜日报，' + unread + ' 期未读' : '观澜日报'" title="观澜日报"
+        @click="open = eventsOpen = false; briefingOpen = true">
+        <Newspaper />
+        <span v-if="unread" class="unread">{{ unread > 99 ? '99+' : unread }}</span>
+      </button>
       <button type="button" class="dock-btn user-trigger" :aria-label="userLabel" @click="goUserCenter">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="8" r="3.2" />
@@ -208,6 +236,7 @@ function toggleEvents() {
     </div>
 
     <EventPanel :open="eventsOpen" @close="eventsOpen = false" />
+    <BriefingDrawer v-if="briefingOpen" @close="briefingOpen = false" @read="unread = Math.max(0, unread - 1)" />
   </aside>
 </template>
 
@@ -248,6 +277,18 @@ function toggleEvents() {
 
 .dock-btn:last-child {
   border-bottom: 0;
+}
+
+.unread {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 10px;
+  min-width: 14px;
+  line-height: 14px;
+  background: var(--up);
+  border-radius: 10px;
+  color: white;
 }
 
 .dock-btn:hover,
