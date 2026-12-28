@@ -30,6 +30,7 @@ export const KLINE_INITIAL_VISIBLE_BARS = 60
 
 export const KLINE_INTERVALS: { value: KlineInterval; label: string }[] = [
   { value: '1m', label: '1分' },
+  { value: '5m', label: '5分' },
   { value: '15m', label: '15分' },
   { value: '1h', label: '1时' },
   { value: '4h', label: '4时' },

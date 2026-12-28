@@ -1,33 +1,34 @@
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
 import { useChartStore } from '@/features/market/stores/chart'
 import { useKlineChart } from '@/features/market/composables/useKlineChart'
 import { KLINE_INTERVALS, type KlineInterval } from '@/features/market/types/chart'
 import { formatNumber, formatPct, formatPriceUsdt } from '@/utils/format'
 import { useTrendClass } from '@/features/market/composables/useTrendClass'
+import InstrumentDetails from './InstrumentDetails.vue'
 
 const chartStore = useChartStore()
 const { priceClass } = useTrendClass()
 
 const chartEl = ref<HTMLElement | null>(null)
+const details = ref<InstanceType<typeof InstrumentDetails>>()
 const candlesRef = computed(() => chartStore.candles)
 const {
-  crosshairPrice,
   crosshairTime,
   detailCandle,
   detailPoint,
   detailPinned,
   clearPinned,
   scrollToLatest,
-} = useKlineChart(chartEl, candlesRef)
-
-const displayPrice = computed(() => {
-  if (crosshairPrice.value != null) return crosshairPrice.value
-  if (chartStore.kind === 'crypto') return chartStore.quote?.priceUsdt ?? chartStore.candles.at(-1)?.close
-  if (chartStore.kind === 'alpha') return chartStore.alphaQuote?.price ?? chartStore.candles.at(-1)?.close
-  return chartStore.indexQuote?.price ?? chartStore.candles.at(-1)?.close
+  locate,
+} = useKlineChart(chartEl, candlesRef, {
+  events: computed(() => details.value?.markers ?? []),
+  rules: computed(() => details.value?.rules ?? []),
+  openEvent: id => details.value?.openEvent(id),
+  openRule: id => details.value?.openRule(id),
 })
 
+const displayPrice = computed(() => chartStore.lastPrice ?? chartStore.candles.at(-1)?.close)
 const priceChange = computed(() => chartStore.changePct)
 const activeCandle = computed(() => detailCandle.value ?? chartStore.candles.at(-1) ?? null)
 
@@ -45,12 +46,12 @@ const pairText = computed(() =>
 
 const subtitle = computed(() => {
   if (chartStore.kind === 'index') {
-    return `${chartStore.source === 'eastmoney' || !chartStore.source ? '东方财富' : chartStore.source} 延迟行情 · MA5 / MA10 / MA20 / MA60`
+    return `${chartStore.source === 'eastmoney' || !chartStore.source ? '东方财富' : chartStore.source} 延迟行情`
   }
   if (chartStore.kind === 'alpha') {
-    return `${chartStore.source || 'bitget'} · USDT-FUTURES · 仅供参考 · MA5 / MA10 / MA20 / MA60`
+    return `${chartStore.source || chartStore.alphaQuote?.source || '美股'} · 仅供参考`
   }
-  return `${chartStore.wsLive ? 'Binance WS 实时' : chartStore.source === 'mock' ? '演示 Mock' : chartStore.source} · MA5 / MA10 / MA20 / MA60`
+  return chartStore.source === 'mock' ? '演示 Mock' : 'Binance 现货'
 })
 
 const feedMode = computed(() => {
@@ -110,17 +111,13 @@ function goLatest() {
   scrollToLatest()
 }
 
-watch(
-  () => chartStore.visible,
-  async (v) => {
-    if (v) {
-      document.body.style.overflow = 'hidden'
-      await nextTick()
-    } else {
-      document.body.style.overflow = ''
-    }
-  },
-)
+watch(() => chartStore.visible, (visible, _, onCleanup) => {
+  if (!visible) return
+  document.body.style.overflow = 'hidden'
+  onCleanup(() => { document.body.style.overflow = '' })
+}, { immediate: true })
+
+onUnmounted(() => chartStore.close())
 
 function onBackdrop(e: MouseEvent) {
   if ((e.target as HTMLElement).classList.contains('kline-overlay')) {
@@ -136,6 +133,7 @@ function onBackdrop(e: MouseEvent) {
         v-if="chartStore.visible"
         class="kline-overlay"
         role="dialog"
+        :aria-label="chartStore.displayName + ' 标的详情'"
         aria-modal="true"
         @click="onBackdrop"
       >
@@ -162,10 +160,10 @@ function onBackdrop(e: MouseEvent) {
               </div>
               <div class="header-right">
                 <p class="live-price" :class="priceClass(priceChange)">
-                  {{ formatPriceUsdt(displayPrice ?? 0) }}
+                  {{ displayPrice != null ? formatPriceUsdt(displayPrice) : '—' }}
                 </p>
                 <p class="chg" :class="priceClass(priceChange)">
-                  24h {{ formatPct(priceChange) }}
+                  {{ chartStore.kind === 'index' ? '日涨跌' : '24h' }} {{ formatPct(priceChange) }}
                 </p>
               </div>
               <button type="button" class="btn-close" aria-label="关闭" @click="chartStore.close">
@@ -173,89 +171,98 @@ function onBackdrop(e: MouseEvent) {
               </button>
             </header>
 
-            <div class="toolbar">
-              <div class="intervals">
-                <button
-                  v-for="iv in visibleIntervals"
-                  :key="iv.value"
-                  type="button"
-                  class="iv-btn"
-                  :class="{ active: chartStore.interval === iv.value }"
-                  :disabled="chartStore.loading"
-                  @click="setKlineInterval(iv.value)"
-                >
-                  {{ iv.label }}
-                  <span v-if="intervalIsLive(iv.value)" class="live-dot" aria-label="支持实时"></span>
-                </button>
-              </div>
-              <button
-                type="button"
-                class="btn-refresh"
-                :disabled="chartStore.loading"
-                @click="chartStore.reload()"
-              >
-                {{ chartStore.loading ? '加载中…' : '刷新' }}
-              </button>
-            </div>
-
-            <div class="ohlc-bar">
-              <span class="ohlc-time">{{ crosshairTime || '最新' }}</span>
-              <template v-if="activeCandle">
-                <span>O {{ formatPriceUsdt(activeCandle.open) }}</span>
-                <span>H {{ formatPriceUsdt(activeCandle.high) }}</span>
-                <span>L {{ formatPriceUsdt(activeCandle.low) }}</span>
-                <span>C {{ formatPriceUsdt(activeCandle.close) }}</span>
-                <span>Vol {{ formatNumber(activeCandle.volume, 2) }}</span>
-              </template>
-            </div>
-
-            <div class="chart-wrap">
-              <div v-if="chartStore.candles.length > 0" ref="chartEl" class="chart-container" />
-              <div
-                v-if="candleTooltip && detailPoint"
-                class="candle-tooltip"
-                :class="{ pinned: detailPinned }"
-                :style="tooltipStyle"
-              >
-                <button
-                  v-if="detailPinned"
-                  type="button"
-                  class="tooltip-close"
-                  aria-label="取消固定"
-                  @click="clearPinned"
-                >
-                  ×
-                </button>
-                <p class="tooltip-time">{{ candleTooltip.timeText }}</p>
-                <div class="tooltip-grid">
-                  <span>开</span><strong>{{ formatPriceUsdt(candleTooltip.open) }}</strong>
-                  <span>高</span><strong>{{ formatPriceUsdt(candleTooltip.high) }}</strong>
-                  <span>低</span><strong>{{ formatPriceUsdt(candleTooltip.low) }}</strong>
-                  <span>收</span><strong>{{ formatPriceUsdt(candleTooltip.close) }}</strong>
-                  <span>涨跌</span><strong :class="priceClass(candleTooltip.change)">{{ formatPct(candleTooltip.change) }}</strong>
-                  <span>量</span><strong>{{ formatNumber(candleTooltip.volume, 2) }}</strong>
+            <div class="instrument-layout">
+              <div class="chart-main">
+                <div class="toolbar">
+                  <div class="intervals">
+                    <button
+                      v-for="iv in visibleIntervals"
+                      :key="iv.value"
+                      type="button"
+                      class="iv-btn"
+                      :class="{ active: chartStore.interval === iv.value }"
+                      :disabled="chartStore.loading"
+                      @click="setKlineInterval(iv.value)"
+                    >
+                      {{ iv.label }}
+                      <span v-if="intervalIsLive(iv.value)" class="live-dot" aria-label="支持实时"></span>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn-refresh"
+                    :disabled="chartStore.loading"
+                    @click="chartStore.reload()"
+                  >
+                    {{ chartStore.loading ? '加载中…' : '刷新' }}
+                  </button>
                 </div>
-              </div>
-              <div v-if="chartStore.loading && chartStore.candles.length > 0" class="chart-loading-pill">
-                更新中…
-              </div>
-              <div v-if="chartStore.loading && chartStore.candles.length === 0" class="chart-state">
-                加载 K 线…
-              </div>
-              <div v-else-if="chartStore.error && chartStore.candles.length === 0" class="chart-state error">
-                {{ displayError }}
-                <button type="button" class="link-btn" @click="chartStore.reload()">重试</button>
-              </div>
-              <div v-else-if="chartStore.error" class="chart-inline-error">
-                {{ displayError }}
-              </div>
-            </div>
 
-            <footer class="panel-footer">
-              <span>拖动 · 滚轮缩放</span>
-              <button type="button" class="latest-btn" @click="goLatest">最新</button>
-              <span>{{ chartStore.candles.length }} 根 K 线</span>
-            </footer>
+                <div class="ohlc-bar">
+                  <span class="ohlc-time">{{ crosshairTime || '最新' }}</span>
+                  <template v-if="activeCandle">
+                    <span>O {{ formatPriceUsdt(activeCandle.open) }}</span>
+                    <span>H {{ formatPriceUsdt(activeCandle.high) }}</span>
+                    <span>L {{ formatPriceUsdt(activeCandle.low) }}</span>
+                    <span>C {{ formatPriceUsdt(activeCandle.close) }}</span>
+                    <span>Vol {{ formatNumber(activeCandle.volume, 2) }}</span>
+                  </template>
+                </div>
+
+                <div class="chart-wrap">
+                  <div v-if="chartStore.candles.length > 0" ref="chartEl" class="chart-container" />
+                  <div
+                    v-if="candleTooltip && detailPoint"
+                    class="candle-tooltip"
+                    :class="{ pinned: detailPinned }"
+                    :style="tooltipStyle"
+                  >
+                    <button
+                      v-if="detailPinned"
+                      type="button"
+                      class="tooltip-close"
+                      aria-label="取消固定"
+                      @click="clearPinned"
+                    >
+                      ×
+                    </button>
+                    <p class="tooltip-time">{{ candleTooltip.timeText }}</p>
+                    <div class="tooltip-grid">
+                      <span>开</span><strong>{{ formatPriceUsdt(candleTooltip.open) }}</strong>
+                      <span>高</span><strong>{{ formatPriceUsdt(candleTooltip.high) }}</strong>
+                      <span>低</span><strong>{{ formatPriceUsdt(candleTooltip.low) }}</strong>
+                      <span>收</span><strong>{{ formatPriceUsdt(candleTooltip.close) }}</strong>
+                      <span>涨跌</span><strong :class="priceClass(candleTooltip.change)">{{ formatPct(candleTooltip.change) }}</strong>
+                      <span>量</span><strong>{{ formatNumber(candleTooltip.volume, 2) }}</strong>
+                    </div>
+                  </div>
+                  <div v-if="chartStore.loading && chartStore.candles.length > 0" class="chart-loading-pill">
+                    更新中…
+                  </div>
+                  <div v-if="chartStore.loading && chartStore.candles.length === 0" class="chart-state">
+                    加载 K 线…
+                  </div>
+                  <div v-else-if="chartStore.error && chartStore.candles.length === 0" class="chart-state error">
+                    {{ displayError }}
+                    <button type="button" class="link-btn" @click="chartStore.reload()">重试</button>
+                  </div>
+                  <div v-else-if="chartStore.error" class="chart-inline-error">
+                    {{ displayError }}
+                  </div>
+                </div>
+
+                <footer class="panel-footer">
+                  <span>MA5 / 10 / 20 / 60</span>
+                  <button type="button" class="latest-btn" @click="goLatest">最新</button>
+                  <span>{{ chartStore.candles.length }} 根 K 线</span>
+                </footer>
+              </div>
+              <InstrumentDetails
+                ref="details"
+                :key="chartStore.kind + ':' + chartStore.instrumentId"
+                @locate="locate"
+              />
+            </div>
           </section>
         </Transition>
       </div>
@@ -285,8 +292,19 @@ function onBackdrop(e: MouseEvent) {
   border-bottom: none;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   box-shadow: 0 -8px 40px var(--shadow);
 }
+
+.instrument-layout {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: min(720px, calc(92dvh - 80px));
+}
+
+.chart-main { min-width: 0; }
 
 .panel-header {
   display: grid;
@@ -298,6 +316,8 @@ function onBackdrop(e: MouseEvent) {
 }
 
 .header-left {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -399,6 +419,8 @@ function onBackdrop(e: MouseEvent) {
   display: flex;
   gap: 4px;
   flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .iv-btn {
@@ -470,14 +492,12 @@ function onBackdrop(e: MouseEvent) {
 .chart-wrap {
   position: relative;
   flex: 1;
-  min-height: 280px;
   margin: 0 8px;
 }
 
 .chart-container {
   width: 100%;
-  height: min(360px, calc(100dvh - 280px));
-  min-height: 280px;
+  height: clamp(138px, 34dvh, 320px);
 }
 
 .chart-loading-pill {
@@ -568,8 +588,7 @@ function onBackdrop(e: MouseEvent) {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: min(360px, calc(100dvh - 280px));
-  min-height: 280px;
+  height: clamp(138px, 34dvh, 320px);
   color: var(--muted);
   font-size: 14px;
   flex-direction: column;
@@ -608,7 +627,7 @@ function onBackdrop(e: MouseEvent) {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 16px 16px;
+  padding: 6px 12px 8px;
   font-size: 11px;
   color: var(--muted-2);
 }
@@ -652,13 +671,8 @@ function onBackdrop(e: MouseEvent) {
   .kline-panel {
     border-radius: 16px;
     border-bottom: 1px solid var(--line);
-    max-height: 88vh;
-  }
-
-  .chart-container,
-  .chart-state {
-    height: min(480px, calc(88vh - 220px));
-    min-height: 340px;
+    max-width: 650px;
+    max-height: 90dvh;
   }
 
   .slide-up-enter-from,
@@ -674,7 +688,13 @@ function onBackdrop(e: MouseEvent) {
   }
 
   .kline-panel {
-    max-width: 920px;
+    max-width: 1120px;
+  }
+
+  .instrument-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(270px, 29vw, 330px);
+    grid-template-rows: minmax(0, 1fr);
+    height: min(660px, calc(90dvh - 95px));
   }
 
   .panel-header {
@@ -691,24 +711,28 @@ function onBackdrop(e: MouseEvent) {
 
   .chart-container,
   .chart-state {
-    height: min(560px, calc(88vh - 220px));
-    min-height: 420px;
+    height: min(535px, calc(90dvh - 220px));
   }
 }
 
-@media (max-width: 380px) {
-  .panel-header {
-    grid-template-columns: 1fr auto;
-  }
+@media (max-width: 480px) {
+  .panel-header { padding: 11px 10px; gap: 6px; }
+  .header-left { gap: 6px; }
+  .title, .live-price { font-size: 16px; }
+  .subtitle { font-size: 10px; }
+  .coin-icon { width: 26px; height: 26px; }
+  .toolbar { gap: 5px; padding: 8px; }
+  .iv-btn { padding: 7px 5px; }
+  .btn-refresh { padding: 7px; }
+}
 
-  .header-right {
-    grid-column: 1 / 2;
-    text-align: left;
-  }
+@media (max-width: 365px) {
+  .live-dot { display: none; }
+  .intervals { gap: 3px; }
+}
 
-  .btn-close {
-    grid-column: 2 / 3;
-    grid-row: 1 / 2;
-  }
+@media (max-height: 680px) and (max-width: 899px) {
+  .instrument-layout { overflow-y: auto; grid-template-rows: auto minmax(190px, 1fr); }
+  .chart-container, .chart-state { height: clamp(128px, calc(90dvh - 390px), 195px); }
 }
 </style>

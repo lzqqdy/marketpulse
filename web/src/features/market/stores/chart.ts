@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import { connectKlineWs } from '@/features/market/api/klineWs'
 import { fetchIndexKlines } from '@/features/market/api/klines'
 import type { Candle, KlineInterval } from '@/features/market/types/chart'
-import { KLINE_FETCH_LIMIT } from '@/features/market/types/chart'
+import { KLINE_FETCH_LIMIT, KLINE_INTERVALS } from '@/features/market/types/chart'
 import type { AlphaQuote, IndexQuote } from '@/features/market/types/market'
 import { useMarketStore } from '@/features/market/stores/market'
 
@@ -33,6 +33,7 @@ export const useChartStore = defineStore('chart', () => {
   const candles = ref<Candle[]>([])
   const source = ref('')
   const wsLive = ref(false)
+  const reviewRequest = ref<{ prompt: string; event: boolean } | null>(null)
 
   let disconnect: (() => void) | null = null
   let requestVersion = 0
@@ -46,12 +47,23 @@ export const useChartStore = defineStore('chart', () => {
     kind.value === 'crypto' ? market.quotes.find((q) => q.symbol === symbol.value) : undefined,
   )
 
+  const instrumentId = computed(() => alphaQuote.value?.id || indexQuote.value?.id || symbol.value)
+  const currentAlpha = computed(() => kind.value === 'alpha'
+    ? market.alpha.indices?.find(q => q.id === instrumentId.value)
+      ?? market.alpha.stocks?.find(q => q.id === instrumentId.value)
+      ?? alphaQuote.value
+    : null)
+  const currentIndex = computed(() => kind.value === 'index'
+    ? market.indices.find(q => q.id === instrumentId.value) ?? indexQuote.value
+    : null)
+  const lastPrice = computed(() => quote.value?.priceUsdt ?? currentAlpha.value?.price ?? currentIndex.value?.price)
+  const indexStale = computed(() => !!currentIndex.value?.stale)
   const changePct = computed(() =>
     kind.value === 'crypto'
       ? quote.value?.change24hPct ?? 0
       : kind.value === 'alpha'
-        ? alphaQuote.value?.changeDayPct ?? 0
-        : indexQuote.value?.changePct ?? 0,
+        ? currentAlpha.value?.change24hPct ?? 0
+        : currentIndex.value?.changePct ?? 0,
   )
 
   function teardownWs() {
@@ -150,11 +162,7 @@ export const useChartStore = defineStore('chart', () => {
   }
 
   function normalizeInterval(iv: unknown): KlineInterval {
-    const allowed: KlineInterval[] = ['1m', '5m', '15m', '1h', '1d', '1w']
-    if (typeof iv === 'string' && allowed.includes(iv as KlineInterval)) {
-      return iv as KlineInterval
-    }
-    return '1d'
+    return KLINE_INTERVALS.find(item => item.value === iv)?.value ?? '1d'
   }
 
   async function loadIndexKlines() {
@@ -212,6 +220,7 @@ export const useChartStore = defineStore('chart', () => {
 
   function close() {
     visible.value = false
+    reviewRequest.value = null
     teardownWs()
   }
 
@@ -237,6 +246,10 @@ export const useChartStore = defineStore('chart', () => {
     candles,
     source,
     wsLive,
+    instrumentId,
+    lastPrice,
+    indexStale,
+    reviewRequest,
     quote,
     changePct,
     open,

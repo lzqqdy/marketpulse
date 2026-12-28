@@ -115,7 +115,7 @@ function unlockBodyScroll() {
   if (!bodyLocked) return
   bodyLocked = false
   document.documentElement.style.overflow = ''
-  document.body.style.overflow = ''
+  document.body.style.overflow = chart.visible ? 'hidden' : ''
   document.body.style.position = ''
   document.body.style.top = ''
   document.body.style.left = ''
@@ -181,7 +181,7 @@ const focusLabel = computed(() => {
       return `${name} · 美股参考`
     }
     const name = chart.indexQuote?.name || chart.displayName || chart.symbol
-    return `${name} · 指数`
+    return `${name} · ${chart.instrumentId.startsWith('us-') ? '美股现货' : '指数'}`
   }
   const top = market.quotes[0]?.symbol
   return top ? `${top} · 看板` : '未选定标的'
@@ -289,6 +289,22 @@ function closeDrawer() {
   historyOpen.value = false
   renaming.value = false
 }
+
+watch(showFab, enabled => { if (!enabled) closeDrawer() })
+
+watch(() => chart.reviewRequest, request => {
+  if (!request) return
+  chart.reviewRequest = null
+  if (!showFab.value || !chart.visible) return
+  open.value = true
+  historyOpen.value = renaming.value = false
+  if (!auth.token) return
+  // A new review supersedes the previous stream. reset() also ignores its late replies.
+  reset()
+  selectedEvidence.value = null
+  followBottom.value = true
+  void send(auth.token, request.prompt, buildContext(), request.event ? 'event_review' : 'symbol_review')
+}, { immediate: true })
 
 async function onSend(text?: string) {
   if (!auth.token) {
@@ -456,7 +472,7 @@ watch(
 <template>
   <Teleport to="body">
     <button
-      v-if="showFab && !open"
+      v-if="showFab && !open && !chart.visible"
       type="button"
       class="ai-fab"
       :class="{ 'ai-fab--dragging': fabDragging, 'ai-fab--custom': fabHasCustomPos }"

@@ -77,7 +77,7 @@ onUnmounted(() => {
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 80;
+  z-index: 1300;
   display: flex;
   flex-direction: column-reverse;
   gap: 8px;

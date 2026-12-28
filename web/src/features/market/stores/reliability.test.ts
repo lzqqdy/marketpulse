@@ -39,6 +39,39 @@ afterEach(() => {
 })
 
 describe('real data lifecycle', () => {
+  it('reads partial alpha snapshots when either Go slice is null', () => {
+    const chart = useChartStore()
+    const market = useMarketStore()
+    const quote = {
+      id: 'aapl', symbol: 'AAPL', name: 'Apple', category: 'stock' as const, price: 100,
+      change24hPct: 1, changeDayPct: 0, source: 'bitget', volume: 1, updatedAt: '',
+    }
+    chart.openAlpha(quote)
+    market.applySnapshot({ alpha: JSON.parse('{"indices":null,"stocks":[{"id":"aapl","price":110}]}') })
+    expect(chart.lastPrice).toBe(110)
+    chart.openAlpha({ ...quote, category: 'index', id: 'qqq', symbol: 'QQQ' })
+    market.applySnapshot({ alpha: JSON.parse('{"indices":[{"id":"qqq","price":120}],"stocks":null}') })
+    expect(chart.lastPrice).toBe(120)
+  })
+
+  it('keeps the selected 4h interval and uses the latest 24h reference quote', () => {
+    const s = useChartStore()
+    const quote = {
+      id: 'qqq', symbol: 'QQQUSDT', name: 'QQQ', category: 'index' as const, price: 105,
+      change24hPct: 2, changeDayPct: 1, source: 'bitget', volume: 1, updatedAt: '',
+    }
+    s.openAlpha(quote)
+    s.setKlineInterval('4h')
+    expect(vi.mocked(connectKlineWs).mock.calls.at(-1)?.slice(0, 2)).toEqual(['QQQUSDT', '4h'])
+    expect(s.instrumentId).toBe('qqq')
+    useMarketStore().snapshot.alpha.indices = [{ ...quote, price: 110, change24hPct: 3 }]
+    expect(s.lastPrice).toBe(110)
+    expect(s.changePct).toBe(3)
+    s.open('BTC')
+    expect(s.instrumentId).toBe('BTC')
+    expect(s.lastPrice).toBeUndefined()
+  })
+
   it('keeps real connection after startup failure instead of generating prices', async () => {
     const s = useMarketStore()
     await s.initLive()

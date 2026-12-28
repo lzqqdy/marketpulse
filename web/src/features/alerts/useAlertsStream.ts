@@ -1,4 +1,8 @@
+import { shallowRef } from 'vue'
 import type { AlertInboxItem, AlertWsMessage } from './types'
+
+// Only live deliveries indicate a new trigger. An inbox snapshot may contain old alerts.
+export const liveTrigger = shallowRef<{ ruleId: number }>()
 
 const RECONNECT_BASE_MS = 1_000
 const RECONNECT_MAX_MS = 15_000
@@ -59,6 +63,7 @@ export function connectAlertsStream(token: string, handlers: AlertsStreamHandler
     }
 
     ws.onmessage = (ev) => {
+      if (closed) return
       let msg: AlertWsMessage
       try {
         msg = JSON.parse(ev.data as string) as AlertWsMessage
@@ -71,6 +76,7 @@ export function connectAlertsStream(token: string, handlers: AlertsStreamHandler
           handlers.onAlert(item)
         }
       } else if (msg.type === 'alert') {
+        liveTrigger.value = { ruleId: msg.data.ruleId }
         handlers.onAlert(msg.data)
       }
     }

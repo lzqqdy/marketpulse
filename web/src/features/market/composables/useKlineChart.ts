@@ -3,15 +3,22 @@ import {
   createChart,
   ColorType,
   CrosshairMode,
+  LineStyle,
+  TickMarkType,
+  type IPriceLine,
   type IChartApi,
   type ISeriesApi,
   type CandlestickData,
   type HistogramData,
   type LineData,
+  type Time,
   type UTCTimestamp,
 } from 'lightweight-charts'
 import type { Candle } from '@/features/market/types/chart'
 import { KLINE_INITIAL_VISIBLE_BARS } from '@/features/market/types/chart'
+import type { EventMark } from '../utils/instrument'
+import type { AlertRule } from '@/features/alerts/types'
+import { formatTime } from '@/utils/format'
 
 const MA_LINES = [
   { period: 5, color: '#f0b90b' },
@@ -34,7 +41,14 @@ function ma(values: number[], period: number): (number | null)[] {
   return out
 }
 
-export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<Candle[]>) {
+interface ChartOverlays {
+  events: Ref<EventMark[]>
+  rules: Ref<AlertRule[]>
+  openEvent: (id: string) => void
+  openRule: (id: number) => void
+}
+
+export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<Candle[]>, overlays: ChartOverlays) {
   const chartRef = shallowRef<IChartApi | null>(null)
   const candleSeries = shallowRef<ISeriesApi<'Candlestick'> | null>(null)
   const volumeSeries = shallowRef<ISeriesApi<'Histogram'> | null>(null)
@@ -51,6 +65,7 @@ export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<C
 
   let ro: ResizeObserver | null = null
   let themeObserver: MutationObserver | null = null
+  let priceLines: IPriceLine[] = []
 
   function resetInteraction() {
     crosshairPrice.value = null
@@ -62,6 +77,7 @@ export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<C
   }
 
   function destroyChart() {
+    priceLines = []
     ro?.disconnect()
     ro = null
     chartRef.value?.remove()
@@ -113,7 +129,11 @@ export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<C
         timeVisible: true,
         secondsVisible: false,
         rightOffset: 6,
+        // Match the local times in the event list without shifting the candle timestamps.
+        tickMarkFormatter: (time: Time, type: TickMarkType) => typeof time === 'number' && type >= TickMarkType.Time
+          ? formatTime(time * 1000).slice(11, 16) : null,
       },
+      localization: { timeFormatter: (time: Time) => formatTime(Number(time) * 1000).slice(5, 16) },
       width: el.clientWidth,
       height: el.clientHeight,
     })
@@ -184,7 +204,44 @@ export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<C
       crosshairTime.value = new Date(t * 1000).toLocaleString('zh-CN', { hour12: false })
     })
 
+    // Touch taps have no hover phase, so the chart may omit hoveredObjectId.
+    function touchTarget(point: { x: number; y: number }) {
+      let nearest = ''
+      let distance = 14
+      for (const mark of overlays.events.value) {
+        const x = chart.timeScale().timeToCoordinate(mark.time as UTCTimestamp)
+        if (x == null || Math.abs(x - point.x) > distance) continue
+        const bar = candles.value.find(c => c.time === mark.time)
+        const top = bar && candles_s.priceToCoordinate(bar.high)
+        if (top == null || point.y > top) continue
+        const d = Math.hypot(x - point.x, top - 10 - point.y)
+        if (d < distance) {
+          nearest = 'event:' + mark.id
+          distance = d
+        }
+      }
+      for (const rule of overlays.rules.value) {
+        const y = candles_s.priceToCoordinate(rule.params.target!)
+        if (y != null && Math.abs(y - point.y) < Math.min(distance, 7)) {
+          nearest = 'rule:' + rule.id
+          distance = Math.abs(y - point.y)
+        }
+      }
+      return nearest
+    }
+
     chart.subscribeClick((param) => {
+      const id = String(param.hoveredObjectId ?? (param.point && navigator.maxTouchPoints ? touchTarget(param.point) : ''))
+      if (id.startsWith('event:')) {
+        resetInteraction()
+        overlays.openEvent(id.slice(6))
+        return
+      }
+      if (id.startsWith('rule:')) {
+        resetInteraction()
+        overlays.openRule(Number(id.slice(5)))
+        return
+      }
       const d = param.seriesData.get(candles_s) as CandlestickData | undefined
       const candle = candleFromData(d)
       if (!candle) {
@@ -221,12 +278,56 @@ export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<C
     chartRef.value?.timeScale().scrollToRealTime()
   }
 
+  function locate(time: number) {
+    const scale = chartRef.value?.timeScale()
+    const index = candles.value.findIndex(c => c.time === time)
+    if (!scale || index < 0) return
+    resetInteraction()
+    const range = scale.getVisibleLogicalRange()
+    const width = range ? range.to - range.from : KLINE_INITIAL_VISIBLE_BARS
+    const from = Math.max(0, Math.min(index - width / 2, candles.value.length - width))
+    scale.setVisibleLogicalRange({ from, to: from + width })
+  }
+
+  watch([candleSeries, overlays.events], ([series, marks]) => {
+    if (!series) return
+    series.setMarkers(marks.map(m => ({
+      id: 'event:' + m.id,
+      time: m.time as UTCTimestamp,
+      position: 'aboveBar',
+      shape: m.selected ? 'arrowDown' : 'circle',
+      color: m.selected ? cssVar('--warning', '#f0b90b') : cssVar('--chart-2', '#5b8def'),
+      text: m.count > 1 ? String(m.count) : '',
+    })))
+  }, { flush: 'post' })
+
+  watch([candleSeries, overlays.rules], ([series, rules]) => {
+    if (!series) return
+    // Price lines share the candle axis formatter. Preserve the target's decimal places.
+    let precision = (candles.value.at(-1)?.close ?? 1) < 1 ? 4 : 2
+    for (const rule of rules) {
+      const [value, exponent = '0'] = String(rule.params.target).split('e')
+      const decimals = (value.split('.')[1]?.length ?? 0) - Number(exponent)
+      precision = Math.max(precision, Math.min(decimals, 12))
+    }
+    series.applyOptions({ priceFormat: { type: 'price', precision, minMove: 1 / 10 ** precision } })
+    for (const line of priceLines) series.removePriceLine(line)
+    priceLines = rules.map(rule => series.createPriceLine({
+      id: 'rule:' + rule.id,
+      price: rule.params.target!,
+      color: cssVar('--accent', '#dbaa6a'),
+      lineWidth: 1,
+      lineStyle: LineStyle.Dashed,
+      title: rule.ruleType === 1 ? '提醒 ≥' : '提醒 ≤',
+    }))
+  }, { flush: 'post' })
+
   function clearPinned() {
     pinnedCandle.value = null
     pinnedPoint.value = null
   }
 
-  function setData(data: Candle[]) {
+  function setData(data: Candle[], keepRange = false) {
     if (!candleSeries.value || !volumeSeries.value || maSeries.value.length !== MA_LINES.length) return
 
     const candleData: CandlestickData[] = data.map((c) => ({
@@ -248,7 +349,7 @@ export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<C
     setMAData(data)
 
     const chart = chartRef.value
-    if (!chart || data.length === 0) return
+    if (!chart || data.length === 0 || keepRange) return
 
     const visible = Math.min(KLINE_INITIAL_VISIBLE_BARS, data.length)
     chart.timeScale().setVisibleLogicalRange({
@@ -320,7 +421,7 @@ export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<C
         setMAData(data)
         return
       }
-      setData(data)
+      setData(data, !!prev?.length && data[0].time === prev[0].time)
     },
     { deep: true },
   )
@@ -350,5 +451,6 @@ export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<C
     detailPinned,
     clearPinned,
     scrollToLatest,
+    locate,
   }
 }
