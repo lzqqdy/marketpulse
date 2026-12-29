@@ -51,12 +51,9 @@ onMounted(() => dialog.value?.showModal())
           </div>
           <small v-if="display.colorWarning" role="status">{{ display.colorWarning }}</small>
         </section>
-        <label class="row privacy">隐藏资产金额
-          <input type="checkbox" role="switch" :checked="display.hideAssets" :disabled="display.pendingIdentity" @change="display.toggleAssets" />
-        </label>
-        <small v-if="display.pendingIdentity" role="status">正在确认账号，资产金额已隐藏。</small>
+        <small v-if="display.pendingIdentity" role="status">正在确认账号，暂时无法调整涨跌颜色。</small>
         <small v-else-if="display.saveFailed || theme.saveFailed" role="alert">偏好保存失败，仅本次浏览有效。</small>
-        <small v-else>偏好自动保存在当前浏览器。隐藏金额不影响微信推送设置。</small>
+        <small v-else>偏好自动保存在当前浏览器。</small>
       </div>
     </dialog>
   </Teleport>
@@ -86,8 +83,6 @@ button:hover { color: var(--text); }
 .options button[aria-pressed=true] { background: var(--card); color: var(--coin); font-weight: 600; }
 .samples { justify-content: space-around; flex-wrap: wrap; margin-top: 12px; font-variant-numeric: tabular-nums; }
 input[type=color] { width: 32px; height: 30px; border: 0; background: none; padding: 0; }
-.privacy { border-top: 1px solid var(--line); padding-top: 16px; cursor: pointer; }
-.privacy input { width: 18px; height: 18px; accent-color: var(--coin); }
 small { font-size: 12px; line-height: 1.6; color: var(--muted); }
 small[role] { display: block; color: var(--warning); }
 </style>

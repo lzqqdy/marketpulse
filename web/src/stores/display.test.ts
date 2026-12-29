@@ -54,11 +54,14 @@ it('rejects invalid stored colours and tolerates broken JSON', () => {
 })
 
 it('updates both trend colours immediately and resets the palette without unhiding amounts', async () => {
+  useDisplayStore().update({ hideAssets: true })
   const app = createApp(DisplayPreferences)
   app.mount(document.body.appendChild(document.createElement('div')))
   const style = document.documentElement.style
   const click = (text: string) => Array.from(document.querySelectorAll('button')).find(b => b.textContent === text)!.click()
   try {
+    expect(document.querySelector('dialog [role=switch]')).toBeNull()
+    expect(document.querySelector('dialog')?.textContent).not.toContain('资产金额')
     click('绿涨红跌')
     expect(style.getPropertyValue('--up')).toBe('#0ecb81')
     expect(style.getPropertyValue('--down')).toBe('#f6465d')
@@ -72,7 +75,6 @@ it('updates both trend colours immediately and resets the palette without unhidi
     input.dispatchEvent(new Event('input'))
     await nextTick()
     expect(document.querySelector('[role=status]')?.textContent).toContain('涨跌颜色相同')
-    document.querySelector<HTMLInputElement>('[role=switch]')!.click()
     click('恢复默认配色')
     expect(useDisplayStore().prefs.colorMode).toBe('red_up')
     expect(useDisplayStore().hideAssets).toBe(true)
