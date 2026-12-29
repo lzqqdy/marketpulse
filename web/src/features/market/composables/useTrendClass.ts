@@ -1,6 +1,6 @@
 import { computed, type Ref } from 'vue'
 
-/** 大陆习惯：涨红跌绿 */
+/** Trend classes describe direction. Display preferences supply their colours. */
 export function useTrendClass() {
   const priceClass = (value: number) => {
     if (value > 0) return 'up'

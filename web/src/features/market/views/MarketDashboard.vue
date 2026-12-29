@@ -12,9 +12,11 @@ import KlineDrawer from '@/features/market/components/KlineDrawer.vue'
 import { useMarketStore } from '@/features/market/stores/market'
 import { useProviderStore } from '@/features/market/stores/providers'
 import { useScreenWakeLock } from '@/features/market/composables/useScreenWakeLock'
+import { useMarketSessions } from '@/features/market/composables/useMarketSessions'
 
 const store = useMarketStore()
 const providerStore = useProviderStore()
+const clock = useMarketSessions()
 
 useScreenWakeLock()
 
@@ -41,12 +43,12 @@ onUnmounted(() => {
       -->
       <div class="dash-col dash-col-main">
         <QuoteTable />
-        <IndexGrid />
+        <IndexGrid :clock="clock" />
         <UsEquityPanel />
       </div>
       <div class="dash-col dash-col-side">
         <MacroGrid />
-        <MarketCenterPanel />
+        <MarketCenterPanel :clock="clock" />
       </div>
     </main>
     <ExpressNewsPanel />

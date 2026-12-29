@@ -384,7 +384,7 @@ onUnmounted(() => {
   font-weight: 700;
 }
 
-.sev-high { color: var(--up, #f6465d); }
+.sev-high { color: var(--danger, #f6465d); }
 .sev-mid { color: #f0b90b; }
 .sev-low { color: var(--muted, #848e9c); }
 
@@ -410,7 +410,7 @@ onUnmounted(() => {
 }
 
 .err {
-  color: var(--up, #f6465d);
+  color: var(--danger, #f6465d);
   font-size: 12px;
 }
 

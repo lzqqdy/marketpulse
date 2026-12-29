@@ -12,13 +12,9 @@ var marketIndexRef = map[string]string{
 	MarketUS: "dji",
 }
 
-// MarketActiveForMarket reports whether the tab's reference index is in session.
+// MarketActiveForMarket is for display only. Keep polling on its own schedule.
 func MarketActiveForMarket(market string, now time.Time) bool {
-	id, ok := marketIndexRef[market]
-	if !ok {
-		return false
-	}
-	return equity.IsMarketActive(id, now)
+	return SessionAt(market, now).State == "open"
 }
 
 // CacheTTLForMarket mirrors equity index cache cadence for the given market tab.

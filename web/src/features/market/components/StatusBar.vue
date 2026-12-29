@@ -76,7 +76,7 @@ const statusClass = computed(() => {
 }
 
 .dot.open::before {
-  background: var(--down);
+  background: var(--ok);
 }
 
 .dot.connecting::before,
@@ -89,7 +89,7 @@ const statusClass = computed(() => {
 }
 
 .dot.closed::before {
-  background: var(--up);
+  background: var(--danger);
 }
 
 @media (min-width: 760px) {

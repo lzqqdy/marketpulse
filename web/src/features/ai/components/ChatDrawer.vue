@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/features/auth/stores/auth'
+import { useDisplayStore } from '@/stores/display'
 import { useChartStore } from '@/features/market/stores/chart'
 import { useMarketStore } from '@/features/market/stores/market'
 import {
@@ -164,6 +165,26 @@ const {
   removeConversation,
   renameConversation,
 } = useAiChatStream()
+
+const display = useDisplayStore()
+const revealedReply = ref('')
+// A follow-up can quote earlier portfolio results without calling the tool again.
+const privateReplies = computed(() => {
+  const ids = new Set<string>()
+  if (!display.hideAssets) return ids
+  let hasPortfolio = false
+  for (const message of messages.value) {
+    if (message.portfolioReview || message.toolSteps?.some(step => step.name === 'get_portfolio_overview')
+      || message.evidence?.some(e => e.kind === 'get_portfolio_overview' || e.changeBasis === 'portfolio_valuation' || e.source === 'portfolio')) {
+      hasPortfolio = true
+    }
+    if (hasPortfolio && message.role === 'assistant') ids.add(message.id)
+  }
+  return ids
+})
+watch([open, conversationId, messages, () => display.hideAssets, () => auth.token], () => {
+  revealedReply.value = ''
+})
 
 watch(() => auth.token, () => {
   reset(true)
@@ -637,8 +658,12 @@ watch(
           <div v-for="m in messages" :key="m.id" class="bubble" :class="m.role" :data-message-id="m.id">
             <div class="bubble-meta">
               <span class="role">{{ m.role === 'user' ? '我' : '助手' }}</span>
+              <button v-if="privateReplies.has(m.id) && !display.pendingIdentity" type="button" class="copy-btn"
+                @click="revealedReply = revealedReply === m.id ? '' : m.id">
+                {{ revealedReply === m.id ? '重新隐藏' : '临时查看本条' }}
+              </button>
               <button
-                v-if="m.role === 'assistant' && m.content && !m.pending"
+                v-if="m.role === 'assistant' && m.content && !m.pending && !privateReplies.has(m.id)"
                 type="button"
                 class="copy-btn"
                 @click="onCopy(m.content, m.id)"
@@ -646,8 +671,9 @@ watch(
                 {{ copiedId === m.id ? '已复制' : '复制' }}
               </button>
             </div>
+            <div v-if="privateReplies.has(m.id) && revealedReply !== m.id" class="body">对话涉及个人资产，回答和查询依据已隐藏。</div>
             <div
-              v-if="m.role === 'assistant'"
+              v-else-if="m.role === 'assistant'"
               class="body md"
               v-html="
                 renderBody(m) ||
@@ -657,7 +683,8 @@ watch(
             <div v-else class="body">
               {{ m.content || (m.pending && !toolStatus ? '…' : '') }}
             </div>
-            <AssistantTrace v-if="m.role === 'assistant'" :message="m" :selected-id="selectedEvidence?.messageId === m.id ? selectedEvidence.id : undefined" />
+            <AssistantTrace v-if="m.role === 'assistant' && (!privateReplies.has(m.id) || revealedReply === m.id)"
+              :message="m" :selected-id="selectedEvidence?.messageId === m.id ? selectedEvidence.id : undefined" />
           </div>
         </div>
 
@@ -904,7 +931,7 @@ watch(
 }
 
 .ai-error {
-  color: var(--up, #e74c3c);
+  color: var(--danger, #e74c3c);
 }
 
 .ai-body {
@@ -1037,7 +1064,7 @@ watch(
 }
 
 .tool-status.error {
-  color: var(--up, #e74c3c);
+  color: var(--danger, #e74c3c);
 }
 
 .tool-status.partial,
@@ -1257,8 +1284,8 @@ watch(
 
 .btn-stop {
   background: transparent !important;
-  color: var(--up, #e74c3c) !important;
-  border: 1px solid var(--up, #e74c3c) !important;
+  color: var(--danger, #e74c3c) !important;
+  border: 1px solid var(--danger, #e74c3c) !important;
 }
 
 .mobile-only {

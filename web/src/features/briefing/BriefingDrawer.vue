@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useDisplayStore } from '@/stores/display'
 import { ArrowUpRight, Eye, EyeOff, Moon, Sparkles, Sunrise, X } from '@lucide/vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { useChartStore } from '@/features/market/stores/chart'
@@ -18,6 +19,8 @@ const loading = ref(true)
 const error = ref('')
 const more = ref(false)
 const revealed = ref(false)
+const display = useDisplayStore()
+watch(() => display.hideAssets, () => { revealed.value = false })
 const morning = computed(() => report.value?.edition === 'morning')
 const crypto = computed(() => report.value?.quotes.filter(q => !q.session) ?? [])
 const indices = computed(() => report.value?.quotes.filter(q => q.session) ?? [])
@@ -162,7 +165,8 @@ onUnmounted(() => { active = false })
 
           <section v-if="personal" class="assets">
             <h2>我的资产
-              <button :aria-label="revealed ? '隐藏金额' : '显示金额'" @click="revealed = !revealed">
+              <small v-if="display.hideAssets">已隐藏资产金额</small>
+              <button v-else :aria-label="revealed ? '隐藏金额' : '显示金额'" @click="revealed = !revealed">
                 <component :is="revealed ? Eye : EyeOff" :size="16" />
               </button>
             </h2>

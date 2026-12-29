@@ -88,5 +88,5 @@ a { color: var(--coin); }
 .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 button { border: 1px solid var(--line); color: var(--text); background: transparent; padding: 9px 16px; border-radius: 6px; cursor: pointer; }
 button[type=submit] { background: var(--coin); border-color: transparent; color: #191919; font-weight: 600; }
-[role=alert] { color: var(--up); }
+[role=alert] { color: var(--danger); }
 </style>

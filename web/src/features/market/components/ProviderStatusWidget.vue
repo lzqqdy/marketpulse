@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { CalendarDays, Newspaper } from '@lucide/vue'
+import { CalendarDays, Newspaper, SlidersHorizontal } from '@lucide/vue'
+import DisplayPreferences from '@/components/DisplayPreferences.vue'
 import CalendarDrawer from './CalendarDrawer.vue'
 import BriefingDrawer from '@/features/briefing/BriefingDrawer.vue'
 import { briefing } from '@/features/briefing/api'
@@ -19,6 +20,7 @@ const auth = useAuthStore()
 const router = useRouter()
 const open = ref(false)
 const eventsOpen = ref(false)
+const preferencesOpen = ref(false)
 const calendarTimes = ref<number[]>()
 const calendarEnabled = computed(() => (marketStore.ingestHealth?.ingest?.calendar ?? 'disabled') !== 'disabled')
 const briefingOpen = ref(false)
@@ -184,6 +186,11 @@ function openCalendar(times: number[] = []) {
           <path d="M5.5 19.2c1.6-3.2 4-4.8 6.5-4.8s4.9 1.6 6.5 4.8" />
         </svg>
       </button>
+      <button type="button" class="dock-btn" aria-label="显示偏好" title="显示偏好"
+        @click="open = eventsOpen = false; preferencesOpen = true">
+        <SlidersHorizontal />
+      </button>
+      <DisplayPreferences v-if="preferencesOpen" @close="preferencesOpen = false" />
       <button type="button" class="dock-btn theme-trigger" :aria-label="themeLabel" @click="themeStore.toggle">
         <svg v-if="themeStore.mode === 'dark'" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="4" />
@@ -266,10 +273,11 @@ function openCalendar(times: number[] = []) {
 .dock-rail {
   display: grid;
   width: 40px;
+  max-height: 62vh;
   border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
   border-right: 0;
   border-radius: 7px 0 0 7px;
-  overflow: hidden;
+  overflow: hidden auto;
   background: var(--dock-bg);
   box-shadow: 0 12px 28px var(--shadow);
   backdrop-filter: blur(8px);
@@ -300,7 +308,7 @@ function openCalendar(times: number[] = []) {
   font-size: 10px;
   min-width: 14px;
   line-height: 14px;
-  background: var(--up);
+  background: var(--danger);
   border-radius: 10px;
   color: white;
 }
@@ -383,7 +391,7 @@ function openCalendar(times: number[] = []) {
 }
 
 .provider-error {
-  color: var(--up);
+  color: var(--danger);
   font-size: 12px;
 }
 

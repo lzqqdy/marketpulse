@@ -57,7 +57,7 @@ ol li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px
 .tool-note { grid-column: 1 / -1; overflow-wrap: anywhere; color: var(--muted, #999); }
 .step-state { white-space: nowrap; }
 .running, .partial, .stale, .interrupted, .incomplete { color: var(--warning, #d7ab3f); }
-.error, .unavailable { color: var(--up, #e74c3c); }
+.error, .unavailable { color: var(--danger, #e74c3c); }
 .evidence-record { border-top: 1px solid var(--border, #333); padding: 2px 0; }
 .evidence-record > summary { display: flex; gap: 8px; justify-content: space-between; }
 .record-status { flex-shrink: 0; font-size: 11px; }

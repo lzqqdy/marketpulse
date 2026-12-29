@@ -20,17 +20,21 @@ const snapshotsRef = ref<{ reload: () => Promise<void> } | null>(null)
 const reportsRef = ref<{ reload: () => Promise<void> } | null>(null)
 
 let timer: ReturnType<typeof setInterval> | null = null
+let overviewRequest = 0
 
 async function refreshOverview() {
   if (!auth.token) return
+  const request = ++overviewRequest
   loading.value = true
   try {
-    overview.value = await api.getOverview(auth.token)
+    const result = await api.getOverview(auth.token)
+    if (request !== overviewRequest) return
+    overview.value = result
     error.value = ''
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '总览加载失败'
+    if (request === overviewRequest) error.value = e instanceof Error ? e.message : '总览加载失败'
   } finally {
-    loading.value = false
+    if (request === overviewRequest) loading.value = false
   }
 }
 
@@ -49,16 +53,17 @@ function switchTab(tab: CenterTab) {
   }
 }
 
-onMounted(async () => {
-  await refreshOverview()
+onMounted(() => {
+  void refreshOverview()
   timer = setInterval(() => {
-    if (centerTab.value === 'overview') {
+    if (centerTab.value === 'overview' && !loading.value) {
       void refreshOverview()
     }
   }, 5000)
 })
 
 onUnmounted(() => {
+  overviewRequest++
   if (timer) clearInterval(timer)
 })
 </script>

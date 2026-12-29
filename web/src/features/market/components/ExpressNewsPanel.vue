@@ -510,14 +510,14 @@ onMounted(() => {
 
 .en-entity-tag.up {
   color: var(--up);
-  border-color: rgba(239, 68, 68, 0.25);
-  background: rgba(239, 68, 68, 0.06);
+  border-color: color-mix(in srgb, var(--up) 25%, transparent);
+  background: color-mix(in srgb, var(--up) 6%, transparent);
 }
 
 .en-entity-tag.down {
   color: var(--down);
-  border-color: rgba(34, 197, 94, 0.25);
-  background: rgba(34, 197, 94, 0.06);
+  border-color: color-mix(in srgb, var(--down) 25%, transparent);
+  background: color-mix(in srgb, var(--down) 6%, transparent);
 }
 
 .en-entity-tag.flat {
@@ -544,7 +544,7 @@ onMounted(() => {
 }
 
 .en-error {
-  color: var(--up);
+  color: var(--danger);
 }
 
 .en-end {

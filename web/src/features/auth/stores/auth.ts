@@ -9,7 +9,8 @@ const USER_KEY = 'marketpulse-auth-user'
 function readStoredUser(): User | null {
   try {
     const raw = localStorage.getItem(USER_KEY)
-    return raw ? (JSON.parse(raw) as User) : null
+    const saved: User | null = raw ? JSON.parse(raw) : null
+    return saved && Number.isSafeInteger(saved.id) && saved.id > 0 ? saved : null
   } catch {
     return null
   }

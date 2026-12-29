@@ -12,6 +12,8 @@ import AssetCenterPanel from '@/features/portfolio/AssetCenterPanel.vue'
 import BriefingSettings from '@/features/briefing/BriefingSettings.vue'
 import { fetchHealthz, type HealthzResponse } from '@/features/market/api/http'
 import { useThemeStore } from '@/stores/theme'
+import { SlidersHorizontal } from '@lucide/vue'
+import DisplayPreferences from '@/components/DisplayPreferences.vue'
 
 type UserTab = 'profile' | 'alerts' | 'portfolio' | 'settings' | 'briefing'
 
@@ -23,6 +25,7 @@ const BASE_TABS: { id: UserTab; label: string }[] = [
 
 const auth = useAuthStore()
 const themeStore = useThemeStore()
+const preferencesOpen = ref(false)
 const router = useRouter()
 const route = useRoute()
 const isAdmin = ref(false)
@@ -306,7 +309,7 @@ function goHome() {
       </template>
 
       <template v-else>
-        <AssetCenterPanel />
+        <AssetCenterPanel v-if="auth.isLoggedIn && auth.user" :key="auth.user.id" />
       </template>
     </div>
 
@@ -318,6 +321,10 @@ function goHome() {
             <path d="M7 10v9h10v-9" />
           </svg>
         </button>
+        <button type="button" class="dock-btn" aria-label="显示偏好" title="显示偏好" @click="preferencesOpen = true">
+          <SlidersHorizontal />
+        </button>
+        <DisplayPreferences v-if="preferencesOpen" @close="preferencesOpen = false" />
         <button type="button" class="dock-btn" :aria-label="themeLabel" @click="themeStore.toggle">
           <svg v-if="themeStore.mode === 'dark'" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="4" />

@@ -4,11 +4,22 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/lzqqdy/marketpulse/internal/marketdata"
 	"github.com/lzqqdy/marketpulse/internal/marketdata/marketcenter"
 )
+
+func (h *Handler) MarketSessions(c *gin.Context) {
+	now := time.Now()
+	sessions := make(map[string]marketcenter.Session, 3)
+	for _, market := range []string{marketcenter.MarketAB, marketcenter.MarketHK, marketcenter.MarketUS} {
+		sessions[market] = marketcenter.SessionAt(market, now)
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, gin.H{"serverTime": now.UnixMilli(), "sessions": sessions})
+}
 
 func (h *Handler) MarketCenter(c *gin.Context) {
 	market := strings.ToLower(strings.TrimSpace(c.DefaultQuery("market", marketcenter.MarketAB)))

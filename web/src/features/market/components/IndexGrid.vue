@@ -5,6 +5,10 @@ import { useChartStore } from '@/features/market/stores/chart'
 import { useTrendClass } from '@/features/market/composables/useTrendClass'
 import { formatNumber, formatPct } from '@/utils/format'
 import type { IndexQuote } from '@/features/market/types/market'
+import type { MarketClock } from '../composables/useMarketSessions'
+import MarketClocks from './MarketClocks.vue'
+
+defineProps<{ clock?: MarketClock }>()
 
 type IndexRegion = '中国' | '香港' | '美国' | '日本' | '韩国' | '商品'
 
@@ -86,7 +90,7 @@ const indicesUpdatedLabel = computed(() => {
     .filter((t): t is number => t !== null)
   if (times.length === 0) return ''
   const latest = new Date(Math.max(...times))
-  return latest.toLocaleString('zh-CN', { hour12: false })
+  return latest.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
 })
 
 const indicesStale = computed(() => {
@@ -220,7 +224,7 @@ function markerIcon(marker: IndexMapItem['marker']) {
   <section class="index-panel">
     <header class="panel-head">
       <div class="panel-title">
-        <h2>全球速览</h2>
+        <h2>全球速览 <small v-if="clock">北京时间</small></h2>
         <p v-if="indicesCachedHint" class="indices-meta" :class="{ stale: indicesStale || equityState === 'degraded' }">
           {{ indicesCachedHint }}
         </p>
@@ -247,6 +251,7 @@ function markerIcon(marker: IndexMapItem['marker']) {
       </div>
     </header>
 
+    <MarketClocks v-if="clock" :clock="clock" :now="nowMs" />
     <p v-if="!indicesCachedHint && indicesLoadingSlow" class="indices-loading">
       指数拉取较慢（数据源限流），请稍候或约 2 分钟后刷新…
     </p>
@@ -368,6 +373,8 @@ function markerIcon(marker: IndexMapItem['marker']) {
   line-height: 1.3;
   color: var(--text);
 }
+
+.panel-head small { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 4px; }
 
 .indices-meta {
   margin: 4px 0 0;
@@ -581,8 +588,9 @@ function markerIcon(marker: IndexMapItem['marker']) {
   border: 2px solid rgba(255, 255, 255, 0.08);
   border-radius: 50%;
   color: #fff;
-  background: rgba(3, 130, 24, 0.88);
-  box-shadow: 0 0 0 4px rgba(3, 130, 24, 0.16);
+  --bubble-color: var(--down);
+  background: color-mix(in srgb, var(--bubble-color) 60%, black);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--bubble-color) 16%, transparent);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -597,11 +605,11 @@ function markerIcon(marker: IndexMapItem['marker']) {
 }
 
 .map-bubble.up {
-  background: rgba(182, 34, 48, 0.88);
-  box-shadow: 0 0 0 4px rgba(182, 34, 48, 0.16);
+  --bubble-color: var(--up);
 }
 
 .map-bubble.flat {
+  --bubble-color: var(--badge-flat);
   background: rgba(97, 106, 120, 0.88);
   box-shadow: 0 0 0 8px rgba(97, 106, 120, 0.18);
 }
@@ -844,7 +852,7 @@ function markerIcon(marker: IndexMapItem['marker']) {
 
   .map-bubble {
     border-width: 2px;
-    box-shadow: 0 0 0 3px rgba(3, 130, 24, 0.14);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bubble-color) 14%, transparent);
   }
 
   .map-bubble span,

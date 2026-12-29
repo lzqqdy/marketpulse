@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ArrowDownUp, ArrowDownWideNarrow, ArrowUpNarrowWide } from '@lucide/vue'
 import { fetchMarketCenter, fetchMarketCenterHeatmap } from '@/features/market/api/marketCenter'
 import { useTrendClass } from '@/features/market/composables/useTrendClass'
+import { stateLabels, type MarketClock } from '../composables/useMarketSessions'
 import { formatPct } from '@/utils/format'
 import type {
   ChgDiagram,
@@ -17,6 +18,7 @@ import { HEATMAP_SORT_OPTIONS, MARKET_TABS } from '@/features/market/types/marke
 import { sortHeatmapByChange, type HeatmapChangeOrder } from '@/features/market/utils/heatmap'
 
 const { priceClass } = useTrendClass()
+const props = defineProps<{ clock?: MarketClock }>()
 
 const CHG_TRACK_HEIGHT = 100
 const FUND_TRACK_HEIGHT = 88
@@ -36,6 +38,8 @@ const fundflowType = ref('')
 const overviewTab = ref('')
 
 let refreshTimer: ReturnType<typeof setInterval> | null = null
+let centerRequest = 0
+let heatmapRequest = 0
 let resumeListenerInstalled = false
 
 const ACTIVE_STALE_MS = 90_000
@@ -62,13 +66,14 @@ const activeOverview = computed<OverviewTab | null>(() => {
 const updatedLabel = computed(() => {
   const ts = data.value?.fetchedAt
   if (!ts) return ''
-  return new Date(ts * 1000).toLocaleTimeString('zh-CN', { hour12: false })
+  return new Date(ts * 1000).toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
 })
 
+const state = computed(() => props.clock?.sessions[market.value]?.state ?? (data.value?.marketActive ? 'open' : 'closed'))
 const dataStale = computed(() => {
   const d = data.value
-  if (!d?.fetchedAt || !d.marketActive) return false
-  return Date.now() - d.fetchedAt * 1000 > ACTIVE_STALE_MS
+  if (!d?.fetchedAt || state.value !== 'open') return false
+  return Date.now() + (props.clock?.offset ?? 0) - d.fetchedAt * 1000 > ACTIVE_STALE_MS
 })
 
 const metaWarn = computed(() => refreshError.value !== '' || dataStale.value)
@@ -76,7 +81,7 @@ const metaWarn = computed(() => refreshError.value !== '' || dataStale.value)
 const metaLabel = computed(() => {
   const d = data.value
   if (!d?.fetchedAt) return ''
-  const session = d.marketActive ? '交易中' : '休市'
+  const session = stateLabels[state.value]
   const time = updatedLabel.value
   const source = d.source || 'baidu'
   if (metaWarn.value) {
@@ -183,13 +188,18 @@ const hasExtraSections = computed(() => {
 })
 
 async function loadCenter() {
-  const hasData = !!data.value
+  const request = ++centerRequest
+  const requestedMarket = market.value
+  const hasData = data.value?.market === requestedMarket
   if (!hasData) {
+    data.value = null
     loading.value = true
   }
   error.value = ''
   try {
-    const resp = await fetchMarketCenter(market.value)
+    const resp = await fetchMarketCenter(requestedMarket)
+    if (request !== centerRequest || requestedMarket !== market.value) return
+    if (resp.market !== requestedMarket) throw new Error('返回的市场与当前选择不符')
     data.value = resp
     refreshError.value = ''
     heatmapSortKey.value = resp.heatmap.sortKey as HeatmapSortKey
@@ -200,29 +210,34 @@ async function loadCenter() {
       overviewTab.value = resp.overview.tabs[0]?.type ?? ''
     }
   } catch (e) {
+    if (request !== centerRequest || requestedMarket !== market.value) return
     refreshError.value = e instanceof Error ? e.message : '刷新失败'
     if (!hasData) {
       error.value = refreshError.value
       data.value = null
     }
   } finally {
-    loading.value = false
+    if (request === centerRequest) loading.value = false
   }
 }
 
 async function reloadHeatmap(sortKey: HeatmapSortKey) {
+  const request = ++heatmapRequest
+  const requestedMarket = market.value
   heatmapSortKey.value = sortKey
   heatmapExpanded.value = false
   heatmapLoading.value = true
   try {
-    const resp = await fetchMarketCenterHeatmap(market.value, sortKey)
-    if (data.value) {
+    const resp = await fetchMarketCenterHeatmap(requestedMarket, sortKey)
+    if (request === heatmapRequest && data.value?.market === requestedMarket) {
       data.value = { ...data.value, heatmap: resp }
+      heatmapSortKey.value = sortKey
     }
   } catch (e) {
+    if (request !== heatmapRequest) return
     error.value = e instanceof Error ? e.message : '热力图加载失败'
   } finally {
-    heatmapLoading.value = false
+    if (request === heatmapRequest) heatmapLoading.value = false
   }
 }
 
@@ -243,10 +258,12 @@ function trendPath(points: number[] | undefined) {
 }
 
 watch(market, () => {
+  heatmapRequest++
+  heatmapLoading.value = false
   heatmapExpanded.value = false
   refreshError.value = ''
   void loadCenter()
-})
+}, { flush: 'sync' })
 
 function handleResume() {
   void loadCenter()
@@ -283,6 +300,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  centerRequest++
+  heatmapRequest++
   if (refreshTimer) clearInterval(refreshTimer)
   removeResumeListeners()
 })
@@ -302,7 +321,6 @@ onUnmounted(() => {
           type="button"
           class="market-tab"
           :class="{ active: market === tab.value }"
-          :disabled="loading"
           @click="market = tab.value"
         >
           {{ tab.label }}
@@ -485,7 +503,7 @@ onUnmounted(() => {
                   <h4>{{ item.name }}</h4>
                   <p class="ov-chg" :class="priceClass(item.changePct)">{{ formatPct(item.changePct) }}</p>
                 </div>
-                <svg v-if="item.trend?.length" class="ov-spark" viewBox="0 0 56 22" aria-hidden="true">
+                <svg v-if="item.trend?.length" class="ov-spark" :class="priceClass(item.changePct)" viewBox="0 0 56 22" aria-hidden="true">
                   <path :d="trendPath(item.trend)" fill="none" stroke="currentColor" stroke-width="1.5" />
                 </svg>
               </div>
@@ -598,7 +616,7 @@ onUnmounted(() => {
 }
 
 .mc-error {
-  color: var(--up);
+  color: var(--danger);
 }
 
 .mc-extra .mc-block:first-child {
@@ -1137,9 +1155,12 @@ onUnmounted(() => {
 .ov-spark {
   width: 52px;
   height: 22px;
-  color: var(--up);
+  color: var(--muted);
   flex-shrink: 0;
 }
+
+.ov-top .up, .ov-lead .up { color: var(--up); }
+.ov-top .down, .ov-lead .down { color: var(--down); }
 
 .ov-lead {
   margin: 8px 0 0;

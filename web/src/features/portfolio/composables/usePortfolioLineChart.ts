@@ -1,4 +1,6 @@
 import { onUnmounted, shallowRef, ref, watch, type Ref } from 'vue'
+import { useDisplayStore } from '@/stores/display'
+import { useThemeStore } from '@/stores/theme'
 import {
   createChart,
   ColorType,
@@ -115,6 +117,9 @@ export function usePortfolioLineChart(
   let series: ISeriesApi<'Area'> | ISeriesApi<'Line'> | ISeriesApi<'Histogram'> | null = null
   let ro: ResizeObserver | null = null
   const valueKind = opts.valueKind ?? 'money'
+  const display = useDisplayStore()
+  const theme = useThemeStore()
+  const masked = () => valueKind === 'money' && display.hideAssets
 
   function destroy() {
     ro?.disconnect()
@@ -133,7 +138,7 @@ export function usePortfolioLineChart(
   }
 
   function updateExtremumMarkers() {
-    if (!series || !chartRef.value) return
+    if (!series || !chartRef.value || masked()) return
     const pts = points.value
     if (pts.length === 0) {
       series.setMarkers([])
@@ -224,7 +229,7 @@ export function usePortfolioLineChart(
   }
 
   function onCrosshair(param: MouseEventParams) {
-    if (!series || !param.time || !param.seriesData) {
+    if (masked() || !series || !param.time || !param.seriesData) {
       hover.value = null
       return
     }
@@ -274,6 +279,7 @@ export function usePortfolioLineChart(
           labelBackgroundColor: line,
         },
         horzLine: {
+          labelVisible: !masked(),
           width: 1,
           color: muted,
           style: 2,
@@ -281,6 +287,7 @@ export function usePortfolioLineChart(
         },
       },
       rightPriceScale: {
+        visible: !masked(),
         borderVisible: false,
         // Extra top/bottom room for high/low value labels
         scaleMargins: { top: 0.18, bottom: 0.16 },
@@ -307,7 +314,7 @@ export function usePortfolioLineChart(
       lineWidth: 2 as const,
       lineType: LineType.Simple,
       priceLineVisible: false,
-      lastValueVisible: true,
+      lastValueVisible: !masked(),
       priceFormat: priceFormatFor(valueKind),
       crosshairMarkerVisible: true,
       crosshairMarkerRadius: 5,
@@ -329,7 +336,7 @@ export function usePortfolioLineChart(
       series = chart.addHistogramSeries({
         color: up,
         priceLineVisible: false,
-        lastValueVisible: true,
+        lastValueVisible: !masked(),
         base: 0,
         priceFormat: priceFormatFor(valueKind),
       })
@@ -366,6 +373,8 @@ export function usePortfolioLineChart(
   )
 
   watch(points, () => applyData(), { deep: true })
+  watch([masked, () => theme.mode], build)
+  if (opts.signedBars) watch(() => display.colors, applyData)
 
   onUnmounted(destroy)
 

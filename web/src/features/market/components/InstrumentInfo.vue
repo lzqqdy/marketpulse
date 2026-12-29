@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
+import { useDisplayStore } from '@/stores/display'
 import { getHoldings } from '@/features/portfolio/api'
 import type { HoldingsResult } from '@/features/portfolio/types'
 import { formatNumber, formatTime } from '@/utils/format'
@@ -12,6 +13,7 @@ import { holdingFor, newsTag, relatedNews } from '../utils/instrument'
 const props = defineProps<{ tab: 'news' | 'holdings' }>()
 const chart = useChartStore()
 const auth = useAuthStore()
+const display = useDisplayStore()
 const news = ref<ExpressNewsItem[]>([])
 const portfolio = ref<HoldingsResult>()
 const holding = computed(() => holdingFor(portfolio.value?.holdings ?? [], chart.kind, chart.instrumentId))
@@ -58,10 +60,10 @@ onMounted(load)
   </template>
   <template v-else-if="holding">
     <small>持仓市值 · CNY</small>
-    <div class="value">{{ holding.missing ? '—' : '¥' + formatNumber(holding.valueCny) }}</div>
+    <div class="value">{{ holding.missing ? '—' : display.mask('¥' + formatNumber(holding.valueCny)) }}</div>
     <dl>
-      <dt>持仓数量</dt><dd>{{ holding.quantity }}</dd>
-      <dt>折合 USDT</dt><dd>{{ holding.missing ? '—' : formatNumber(holding.valueUsdt) }}</dd>
+      <dt>持仓数量</dt><dd>{{ display.mask(holding.quantity) }}</dd>
+      <dt>折合 USDT</dt><dd>{{ holding.missing ? '—' : display.mask(formatNumber(holding.valueUsdt)) }}</dd>
       <dt>组合占比</dt><dd>{{ weight }}</dd>
     </dl>
     <small v-if="holding.missing">暂无有效报价</small>

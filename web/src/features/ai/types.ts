@@ -63,6 +63,7 @@ export type AiStreamEvent =
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant' | 'system'
+  portfolioReview?: boolean
   content: string
   pending?: boolean
   evidence?: AiEvidence[]

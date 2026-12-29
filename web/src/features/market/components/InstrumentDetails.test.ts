@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/features/auth/stores/auth'
+import { useDisplayStore } from '@/stores/display'
 import { createRule, listRules, updateRule } from '@/features/alerts/api'
 import type { AlertRule } from '@/features/alerts/types'
 import AlertToastHost from '@/features/alerts/AlertToastHost.vue'
@@ -17,9 +18,14 @@ vi.mock('@/features/alerts/api', () => ({ listRules: vi.fn(), createRule: vi.fn(
 vi.mock('@/features/ai/api', () => ({ streamChat: vi.fn(), listConversations: async () => ({ items: [] }) }))
 vi.mock('../api/expressNews', () => ({ fetchExpressNews: async () => ({ items: [] }) }))
 vi.mock('@/features/events/api', () => ({ fetchEvents: async () => ({ items: [] }) }))
+vi.mock('@/features/portfolio/api', () => ({
+  getHoldings: async () => ({ holdings: [
+    { assetType: 'crypto', symbol: 'BTC', quantity: 7.321, valueUsdt: 12345, valueCny: 86415 },
+  ] }),
+}))
 
 const series = vi.hoisted(() => ({
-  applyOptions: vi.fn(), createPriceLine: vi.fn(), removePriceLine: vi.fn(), setMarkers: vi.fn(), setData: vi.fn(),
+  applyOptions: vi.fn(), createPriceLine: vi.fn(), removePriceLine: vi.fn(), setMarkers: vi.fn(), setData: vi.fn(), update: vi.fn(),
 }))
 vi.mock('lightweight-charts', () => ({
   ColorType: {}, CrosshairMode: {}, LineStyle: {}, TickMarkType: {},
@@ -48,7 +54,7 @@ beforeEach(() => {
   })
   const pinia = createPinia()
   setActivePinia(pinia)
-  useAuthStore().token = 'test'
+  useAuthStore().$patch({ token: 'test', user: { id: 1 } })
   useChartStore().visible = true
   useMarketStore().snapshot.quotes = [{ symbol: 'BTC', priceUsdt: 100, priceCny: 700, updatedAt: '', changeDayPct: 0, change24hPct: 0 }]
   vi.mocked(listRules).mockResolvedValue(result(once))
@@ -151,6 +157,57 @@ it('blocks stale index alerts until the live quote recovers', async () => {
   useMarketStore().snapshot.indices = [quote]
   await nextTick()
   expect(submit().disabled).toBe(false)
+})
+
+it('masks quantity and both valuations on instrument details, preserving portfolio weight', async () => {
+  await mount()
+  const button = Array.from(document.querySelectorAll<HTMLButtonElement>('.instrument .tabs button'))
+    .find(el => el.textContent?.includes('持仓'))!
+  button.click()
+  await settle()
+  const info = document.querySelector('.instrument')!
+  expect(info.textContent).toContain('7.321')
+  useDisplayStore().toggleAssets()
+  await nextTick()
+  expect(info.textContent).not.toMatch(/7\.321|12,?345|86,?415/)
+  expect(info.textContent).toContain('100.00%')
+  expect(info.textContent).toContain('••••••')
+  useDisplayStore().toggleAssets()
+})
+
+it('never uses guest visibility while the token is valid but the account is still unknown', async () => {
+  useAuthStore().user = null
+  await mount()
+  Array.from(document.querySelectorAll<HTMLButtonElement>('.instrument .tabs button'))
+    .find(el => el.textContent?.includes('持仓'))!.click()
+  await settle()
+  const display = useDisplayStore()
+  display.toggleAssets()
+  await nextTick()
+  expect(display.hideAssets).toBe(true)
+  expect(document.querySelector('.instrument')?.textContent).not.toMatch(/7\.321|12,?345|86,?415/)
+  expect(localStorage.getItem('marketpulse:preferences:guest')).toBeNull()
+  useAuthStore().$patch({ user: { id: 2 } })
+  await settle()
+  expect(document.querySelector('.instrument')?.textContent).toContain('7.321')
+})
+
+it('recolours open candles, volume history and the next live volume tick', async () => {
+  const chart = useChartStore()
+  const bar = { time: 60, open: 10, close: 11, low: 8, high: 12, volume: 20 }
+  chart.candles = [bar, { ...bar, time: 120, close: 9 }]
+  await mount()
+  const display = useDisplayStore()
+  display.update({ colorMode: 'custom', customUpColor: '#aabbcc', customDownColor: '#ff9955' })
+  await nextTick()
+  expect(series.applyOptions).toHaveBeenCalledWith(expect.objectContaining({ upColor: '#aabbcc', downColor: '#ff9955' }))
+  expect(series.setData).toHaveBeenCalledWith([
+    { time: 60, value: 20, color: '#aabbcc73' }, { time: 120, value: 20, color: '#ff995573' },
+  ])
+  chart.candles = [bar, { ...bar, time: 120, volume: 35 }]
+  await nextTick()
+  expect(series.update).toHaveBeenCalledWith({ time: 120, value: 35, color: '#aabbcc73' })
+  display.resetColors()
 })
 
 it('uses the exact FIL target and four decimal places on the candle axis', async () => {

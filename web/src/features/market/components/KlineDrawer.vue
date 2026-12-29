@@ -362,9 +362,9 @@ function onBackdrop(e: MouseEvent) {
 }
 
 .feed-badge.live {
-  color: var(--down);
-  border-color: color-mix(in srgb, var(--down) 60%, transparent);
-  background: color-mix(in srgb, var(--down) 10%, transparent);
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 60%, transparent);
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
 }
 
 .header-right {
@@ -462,8 +462,8 @@ function onBackdrop(e: MouseEvent) {
   width: 5px;
   height: 5px;
   border-radius: var(--radius-pill);
-  background: var(--down);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--down) 16%, transparent);
+  background: var(--ok);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 16%, transparent);
 }
 
 .ohlc-bar {
@@ -596,7 +596,7 @@ function onBackdrop(e: MouseEvent) {
 }
 
 .chart-state.error {
-  color: var(--up);
+  color: var(--danger);
 }
 
 .chart-inline-error {
@@ -608,8 +608,8 @@ function onBackdrop(e: MouseEvent) {
   padding: 5px 9px;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--panel) 88%, transparent);
-  border: 1px solid color-mix(in srgb, var(--up) 40%, transparent);
-  color: var(--up);
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  color: var(--danger);
   font-size: 11px;
   white-space: nowrap;
 }

@@ -71,6 +71,8 @@ export function useAiChatStream() {
         return {
           id: String(m.id),
           role: m.role as 'user' | 'assistant',
+          portfolioReview: !!(m.metadata && typeof m.metadata === 'object' && 'templateId' in m.metadata
+            && m.metadata.templateId === 'portfolio_review'),
           content: m.content,
           toolResults,
           toolSteps: restoredSteps(toolResults),
@@ -94,7 +96,7 @@ export function useAiChatStream() {
     toolStatus.value = null
     streaming.value = true
     const userId = `u-${Date.now()}-${current}`
-    messages.value.push({ id: userId, role: 'user', content })
+    messages.value.push({ id: userId, role: 'user', content, portfolioReview: templateId === 'portfolio_review' })
     const assistantId = `a-${Date.now()}-${current}`
     messages.value.push({ id: assistantId, role: 'assistant', content: '', pending: true })
 

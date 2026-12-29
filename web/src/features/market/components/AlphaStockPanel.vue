@@ -226,11 +226,13 @@ function formatAlphaPrice(value: number) {
 }
 
 .badge-up {
-  background-color: rgb(248, 73, 96);
+  background-color: var(--up);
+  color: var(--up-ink, #fff);
 }
 
 .badge-down {
-  background-color: rgb(2, 192, 118);
+  background-color: var(--down);
+  color: var(--down-ink, #fff);
 }
 
 .badge-flat {

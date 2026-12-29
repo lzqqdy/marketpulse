@@ -17,11 +17,17 @@ function applyTheme(mode: ThemeMode) {
 
 export const useThemeStore = defineStore('theme', () => {
   const mode = ref<ThemeMode>(savedTheme())
+  const saveFailed = ref(false)
 
   function setMode(next: ThemeMode) {
-    mode.value = next
     applyTheme(next)
-    window.localStorage.setItem(STORAGE_KEY, next)
+    mode.value = next
+    try {
+      window.localStorage.setItem(STORAGE_KEY, next)
+      saveFailed.value = false
+    } catch {
+      saveFailed.value = true
+    }
   }
 
   function toggle() {
@@ -32,6 +38,7 @@ export const useThemeStore = defineStore('theme', () => {
 
   return {
     mode,
+    saveFailed,
     setMode,
     toggle,
   }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useDisplayStore } from '@/stores/display'
 import { computed } from 'vue'
 import type { AllocationItem } from './types'
 
@@ -48,7 +49,10 @@ const slices = computed(() => {
   })
 })
 
+const display = useDisplayStore()
+
 function fmtMoney(n: number): string {
+  if (display.hideAssets) return '••••••'
   return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 </script>

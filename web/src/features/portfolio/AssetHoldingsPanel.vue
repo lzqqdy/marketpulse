@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
+import { useDisplayStore } from '@/stores/display'
 import * as api from './api'
 import type { EligibleSymbol, HoldingInput, HoldingView, PortfolioAssetType } from './types'
 
 const emit = defineEmits<{ saved: [] }>()
 
 const auth = useAuthStore()
+const display = useDisplayStore()
 const rows = ref<HoldingView[]>([])
 const draftQty = reactive<Record<string, string>>({})
 const principal = ref('0')
@@ -36,12 +38,14 @@ function displaySymbol(h: HoldingView) {
 }
 
 function fmtMoney(n: number, prefix = ''): string {
+  if (display.hideAssets) return '••••••'
   if (!Number.isFinite(n)) return '—'
   const body = n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return `${prefix}${body}`
 }
 
 function fmtSigned(n: number): string {
+  if (display.hideAssets) return '••••••'
   if (!Number.isFinite(n)) return '—'
   const body = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   if (n > 0) return `+${body}`
@@ -193,7 +197,8 @@ defineExpose({ reload: load })
   <section class="holdings-panel">
     <div class="toolbar">
       <h2>持仓设置</h2>
-      <div class="principal">
+      <span v-if="display.hideAssets" class="private">本金 •••••• · 显示金额后可编辑持仓</span>
+      <div v-else class="principal">
         <label>
           本金 (¥)
           <input v-model="principal" type="number" min="0" step="0.01" inputmode="decimal" />
@@ -221,7 +226,7 @@ defineExpose({ reload: load })
             <td colspan="5" class="empty">加载中…</td>
           </tr>
           <tr v-else-if="!rows.length">
-            <td colspan="5" class="empty">暂无持仓，请在下方添加</td>
+            <td colspan="5" class="empty">暂无持仓{{ display.hideAssets ? '' : '，请在下方添加' }}</td>
           </tr>
           <tr v-for="h in rows" :key="rowKey(h)">
             <td class="coin col-coin">
@@ -231,7 +236,8 @@ defineExpose({ reload: load })
               </div>
             </td>
             <td class="col-num">
-              <input
+              <span v-if="display.hideAssets">••••••</span>
+              <input v-else
                 v-model="draftQty[rowKey(h)]"
                 class="qty"
                 type="number"
@@ -252,7 +258,7 @@ defineExpose({ reload: load })
               </div>
             </td>
             <td class="col-act">
-              <button type="button" class="link-btn" @click="removeRow(h)">移除</button>
+              <button v-if="!display.hideAssets" type="button" class="link-btn" @click="removeRow(h)">移除</button>
             </td>
           </tr>
         </tbody>
@@ -261,18 +267,19 @@ defineExpose({ reload: load })
 
     <div class="mobile-cards mobile-only" aria-label="持仓列表">
       <p v-if="loading && !rows.length" class="empty soft">加载中…</p>
-      <p v-else-if="!rows.length" class="empty soft">暂无持仓，请在下方添加</p>
+      <p v-else-if="!rows.length" class="empty soft">暂无持仓{{ display.hideAssets ? '' : '，请在下方添加' }}</p>
       <article v-for="h in rows" :key="'m-' + rowKey(h)" class="holding-card">
         <div class="holding-card-top">
           <div class="coin-cell">
             <span class="coin-name">{{ displaySymbol(h) }}</span>
             <span v-if="h.assetType === 'alpha'" class="tag">美股</span>
           </div>
-          <button type="button" class="link-btn danger" @click="removeRow(h)">移除</button>
+          <button v-if="!display.hideAssets" type="button" class="link-btn danger" @click="removeRow(h)">移除</button>
         </div>
         <label class="holding-qty">
           <span>数量</span>
-          <input
+          <span v-if="display.hideAssets">••••••</span>
+          <input v-else
             v-model="draftQty[rowKey(h)]"
             class="qty"
             type="number"
@@ -299,7 +306,7 @@ defineExpose({ reload: load })
       </article>
     </div>
 
-    <div class="add-row">
+    <div v-if="!display.hideAssets" class="add-row">
       <select v-model="addType">
         <option value="crypto">币价</option>
         <option value="alpha">美股参考</option>
@@ -341,6 +348,8 @@ defineExpose({ reload: load })
   font-size: 15px;
   color: var(--coin);
 }
+
+.private { color: var(--muted); font-size: 12px; }
 
 .principal {
   display: flex;
@@ -614,7 +623,7 @@ defineExpose({ reload: load })
 
 .ok {
   margin: 0;
-  color: var(--up);
+  color: var(--ok);
   font-size: 13px;
 }
 

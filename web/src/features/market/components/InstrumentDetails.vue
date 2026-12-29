@@ -113,7 +113,7 @@ defineExpose({ markers, rules, openEvent, openRule })
         <RouterLink :to="{ name: 'login', query: { redirect: '/' } }" @click="chart.close()">登录</RouterLink>
         后{{ tab === 'alerts' ? '设置价格提醒' : '查看个人持仓' }}
       </div>
-      <InstrumentInfo v-else-if="tab === 'news' || tab === 'holdings'" :key="tab" :tab="tab" />
+      <InstrumentInfo v-else-if="tab === 'news' || tab === 'holdings'" :key="tab === 'holdings' ? auth.user?.id : tab" :tab="tab" />
       <PriceAlerts v-if="canAlert && auth.isLoggedIn" v-show="tab === 'alerts'" ref="alerts" />
     </div>
 

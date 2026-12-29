@@ -16,6 +16,7 @@ import {
 } from 'lightweight-charts'
 import type { Candle } from '@/features/market/types/chart'
 import { KLINE_INITIAL_VISIBLE_BARS } from '@/features/market/types/chart'
+import { useDisplayStore } from '@/stores/display'
 import type { EventMark } from '../utils/instrument'
 import type { AlertRule } from '@/features/alerts/types'
 import { formatTime } from '@/utils/format'
@@ -49,6 +50,7 @@ interface ChartOverlays {
 }
 
 export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<Candle[]>, overlays: ChartOverlays) {
+  const display = useDisplayStore()
   const chartRef = shallowRef<IChartApi | null>(null)
   const candleSeries = shallowRef<ISeriesApi<'Candlestick'> | null>(null)
   const volumeSeries = shallowRef<ISeriesApi<'Histogram'> | null>(null)
@@ -92,6 +94,20 @@ export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<C
     return value || fallback
   }
 
+  let volumeUp: string
+  let volumeDown: string
+  function candleColors() {
+    const up = cssVar('--up', '#f6465d')
+    const down = cssVar('--down', '#0ecb81')
+    volumeUp = up + '73'
+    volumeDown = down + '73'
+    return {
+      upColor: up, downColor: down,
+      borderUpColor: up, borderDownColor: down,
+      wickUpColor: up, wickDownColor: down,
+    }
+  }
+
   function buildChart() {
     const el = container.value
     if (!el) return
@@ -102,8 +118,6 @@ export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<C
     const text = cssVar('--muted', '#848e9c')
     const line = cssVar('--line', '#2b3139')
     const muted = cssVar('--muted-2', '#5f5f5f')
-    const up = cssVar('--up', '#f6465d')
-    const down = cssVar('--down', '#0ecb81')
 
     const chart = createChart(el, {
       layout: {
@@ -139,18 +153,13 @@ export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<C
     })
 
     const candles_s = chart.addCandlestickSeries({
-      upColor: up,
-      downColor: down,
-      borderUpColor: up,
-      borderDownColor: down,
-      wickUpColor: up,
-      wickDownColor: down,
+      ...candleColors(),
       priceLineVisible: true,
       lastValueVisible: true,
     })
 
     const vol = chart.addHistogramSeries({
-      color: '#26a69a',
+      color: volumeUp,
       priceFormat: { type: 'volume' },
       priceScaleId: 'volume',
     })
@@ -341,7 +350,7 @@ export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<C
     const volData: HistogramData[] = data.map((c) => ({
       time: c.time as UTCTimestamp,
       value: c.volume,
-      color: c.close >= c.open ? 'rgba(246, 70, 93, 0.45)' : 'rgba(14, 203, 129, 0.45)',
+      color: c.close >= c.open ? volumeUp : volumeDown,
     }))
 
     candleSeries.value.setData(candleData)
@@ -416,7 +425,7 @@ export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<C
         volumeSeries.value!.update({
           time: c.time as UTCTimestamp,
           value: c.volume,
-          color: c.close >= c.open ? 'rgba(246, 70, 93, 0.45)' : 'rgba(14, 203, 129, 0.45)',
+          color: c.close >= c.open ? volumeUp : volumeDown,
         })
         setMAData(data)
         return
@@ -425,6 +434,13 @@ export function useKlineChart(container: Ref<HTMLElement | null>, candles: Ref<C
     },
     { deep: true },
   )
+
+  watch(() => display.colors, () => {
+    if (!candleSeries.value) return
+    candleSeries.value.applyOptions(candleColors())
+    volumeSeries.value?.applyOptions({ color: volumeUp })
+    setData(candles.value, true)
+  })
 
   themeObserver = new MutationObserver(() => {
     if (!container.value || !chartRef.value) return

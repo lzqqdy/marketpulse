@@ -40,11 +40,14 @@ router.beforeEach(async (to) => {
     }
   }
   const auth = useAuthStore()
+  if (to.name === 'home' && auth.isLoggedIn && !auth.user?.id) {
+    await auth.refreshMe()
+  }
   if (to.meta.requiresAuth) {
     if (!auth.isLoggedIn) {
       return { name: 'login', query: { redirect: to.fullPath } }
     }
-    if (!auth.user) {
+    if (!auth.user?.id) {
       const me = await auth.refreshMe()
       if (!me) return { name: 'login', query: { redirect: to.fullPath } }
     }

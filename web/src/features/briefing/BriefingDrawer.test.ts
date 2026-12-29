@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createApp, h, nextTick, type App } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/features/auth/stores/auth'
+import { useDisplayStore } from '@/stores/display'
 import { useChartStore } from '@/features/market/stores/chart'
 import { briefing, type Report, type Subscription } from './api'
 import BriefingDrawer from './BriefingDrawer.vue'
@@ -27,7 +28,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.resetAllMocks()
   setActivePinia(createPinia())
-  useAuthStore().token = 'self'
+  useAuthStore().$patch({ token: 'self', user: { id: 1 } })
   const issues = [
     { id: 8, edition: 'morning', cutoff: example.cutoff, unread: true },
     { id: 7, edition: 'evening', cutoff: example.cutoff - 43200 },
@@ -68,6 +69,21 @@ it('marks just the opened issue read, masks amounts again on issue change, and o
   expect(briefing.get).toHaveBeenLastCalledWith('self', 7)
   expect(document.body.textContent).not.toContain('123,456')
   expect(briefing.read).toHaveBeenCalledTimes(1)
+})
+
+it('conceals an open report immediately and never reveals it automatically', async () => {
+  await mount()
+  document.querySelector<HTMLButtonElement>('[aria-label="显示金额"]')!.click()
+  await nextTick()
+  expect(document.body.textContent).toContain('123,456')
+  useDisplayStore().toggleAssets()
+  await nextTick()
+  expect(document.body.textContent).not.toContain('123,456')
+  expect(document.querySelector('.assets button')).toBeNull()
+  useDisplayStore().toggleAssets()
+  await nextTick()
+  expect(document.body.textContent).not.toContain('123,456')
+  expect(document.querySelector('[aria-label="显示金额"]')).not.toBeNull()
 })
 
 it('shows the stored calendar with the correct day in each edition', async () => {

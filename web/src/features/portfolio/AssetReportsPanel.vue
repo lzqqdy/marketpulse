@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/features/auth/stores/auth'
+import { useDisplayStore } from '@/stores/display'
 import AllocationDonut from './AllocationDonut.vue'
 import * as api from './api'
 import { usePortfolioLineChart } from './composables/usePortfolioLineChart'
@@ -16,6 +17,7 @@ const RANGES: { id: ReportRange; label: string }[] = [
 ]
 
 const auth = useAuthStore()
+const display = useDisplayStore()
 const range = ref<ReportRange>('30d')
 const series = ref<ReportSeriesResult | null>(null)
 const allocation = ref<AllocationResult | null>(null)
@@ -168,16 +170,16 @@ defineExpose({ reload: load })
       <div class="summary">
         <div class="sum-item">
           <div class="label">区间起点</div>
-          <div class="value">¥{{ fmtMoney(series.summary.startCny) }}</div>
+          <div class="value">¥{{ display.mask(fmtMoney(series.summary.startCny)) }}</div>
         </div>
         <div class="sum-item">
           <div class="label">区间终点</div>
-          <div class="value">¥{{ fmtMoney(series.summary.endCny) }}</div>
+          <div class="value">¥{{ display.mask(fmtMoney(series.summary.endCny)) }}</div>
         </div>
         <div class="sum-item">
           <div class="label">区间盈亏</div>
           <div class="value" :class="summaryClass">
-            {{ fmtSigned(series.summary.pnlCny) }}
+            {{ display.mask(fmtSigned(series.summary.pnlCny)) }}
             <span class="pct">/ {{ fmtPct(series.summary.pnlPct) }}</span>
           </div>
         </div>
@@ -193,7 +195,7 @@ defineExpose({ reload: load })
         <section class="chart-card">
           <div class="chart-card-head">
             <h3>资产净值走势</h3>
-            <p v-if="trendHover" class="chart-hover">
+            <p v-if="trendHover && !display.hideAssets" class="chart-hover">
               <span>{{ trendHover.date }}</span>
               <strong>¥{{ fmtHoverMoney(trendHover.value) }}</strong>
             </p>
@@ -203,7 +205,7 @@ defineExpose({ reload: load })
         <section class="chart-card">
           <div class="chart-card-head">
             <h3>累计收益 (CNY)</h3>
-            <p v-if="profitHover" class="chart-hover">
+            <p v-if="profitHover && !display.hideAssets" class="chart-hover">
               <span>{{ profitHover.date }}</span>
               <strong :class="profitHover.value >= 0 ? 'up' : 'down'">
                 {{ fmtHoverSigned(profitHover.value) }}
@@ -227,7 +229,7 @@ defineExpose({ reload: load })
         <section class="chart-card">
           <div class="chart-card-head">
             <h3>每日盈亏 (CNY)</h3>
-            <p v-if="dailyHover" class="chart-hover">
+            <p v-if="dailyHover && !display.hideAssets" class="chart-hover">
               <span>{{ dailyHover.date }}</span>
               <strong :class="dailyHover.value >= 0 ? 'up' : 'down'">
                 {{ fmtHoverSigned(dailyHover.value) }}

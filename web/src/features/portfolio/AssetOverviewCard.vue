@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import MetricHelp from '@/components/MetricHelp.vue'
+import { Eye, EyeOff } from '@lucide/vue'
+import { useDisplayStore } from '@/stores/display'
 import type { PnLWindow, PortfolioOverview } from './types'
 
 const props = defineProps<{
@@ -9,6 +11,7 @@ const props = defineProps<{
 }>()
 
 const { priceClass } = useLocalTrend()
+const display = useDisplayStore()
 
 function useLocalTrend() {
   const priceClass = (value: number | null | undefined) => {
@@ -44,7 +47,7 @@ function fmtPct(n: number | null | undefined): string {
 
 function windowText(w: PnLWindow | null | undefined): string {
   if (!w) return '—'
-  return `${fmtSigned(w.pnlCny)} / ${fmtPct(w.pnlPct)}`
+  return `${display.mask(fmtSigned(w.pnlCny))} / ${fmtPct(w.pnlPct)}`
 }
 
 function windowClass(w: PnLWindow | null | undefined): string {
@@ -56,7 +59,13 @@ const premium = computed(() => props.overview?.usdtPremiumPct ?? 0)
 
 <template>
   <section class="overview-card">
-    <h2 class="overview-title">资产总览</h2>
+    <h2 class="overview-title">资产总览
+      <button type="button" class="eye" :aria-label="display.hideAssets ? '显示资产金额' : '隐藏资产金额'"
+        :title="display.hideAssets ? '显示资产金额' : '隐藏资产金额'" @click="display.toggleAssets">
+        <component :is="display.hideAssets ? EyeOff : Eye" :size="17" />
+      </button>
+    </h2>
+    <p v-if="display.saveFailed" role="alert" class="hint warn">偏好保存失败，仅本次浏览有效。</p>
     <p v-if="loading && !overview" class="hint">加载中…</p>
     <template v-else-if="overview">
       <div class="block block-center">
@@ -68,8 +77,8 @@ const premium = computed(() => props.overview?.usdtPremiumPct ?? 0)
           />
         </div>
         <div class="total-line">
-          <span class="total-main">{{ fmtMoney(overview.totalUsdt) }}</span>
-          <span class="total-sub">≈ {{ fmtMoney(overview.totalCny) }} CNY</span>
+          <span class="total-main">{{ display.mask(fmtMoney(overview.totalUsdt)) }}</span>
+          <span class="total-sub">≈ {{ display.mask(fmtMoney(overview.totalCny)) }} CNY</span>
         </div>
         <p v-if="overview.rateFallback" class="hint warn">汇率已过期或使用默认值，估值仅供参考</p>
         <p v-if="overview.staleSymbols?.length" class="hint warn">
@@ -132,8 +141,13 @@ const premium = computed(() => props.overview?.usdtPremiumPct ?? 0)
 
 .overview-title {
   margin: 0 0 14px;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
+
+.eye { display: grid; padding: 8px; background: transparent; border: 0; color: var(--muted); cursor: pointer; }
+.eye:hover { color: var(--coin); }
 
 .block {
   margin-bottom: 14px;

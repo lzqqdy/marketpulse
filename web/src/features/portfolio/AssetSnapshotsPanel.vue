@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import MpListTable from '@/components/MpListTable.vue'
 import type { MpColumn, MpSortOrder } from '@/components/mpListTable'
 import { useAuthStore } from '@/features/auth/stores/auth'
+import { useDisplayStore } from '@/stores/display'
 import * as api from './api'
 import type { PortfolioSnapshot } from './types'
 
@@ -23,6 +24,7 @@ const COLUMNS_COMPACT: MpColumn[] = [
 ]
 
 const auth = useAuthStore()
+const display = useDisplayStore()
 const items = ref<PortfolioSnapshot[]>([])
 const page = ref(1)
 const pageSize = ref(10)
@@ -138,14 +140,14 @@ defineExpose({ reload: () => load(page.value) })
           {{ row.date }}
           <div v-if="row.valuedAt" class="sub">{{ new Date(row.valuedAt).toLocaleTimeString('zh-CN', { hour12: false }) }}</div>
         </td>
-        <td class="num">{{ fmtMoney(row.totalValueCny) }}</td>
+        <td class="num">{{ display.mask(fmtMoney(row.totalValueCny)) }}</td>
         <td class="num" :class="trendClass(row.dailyProfit)">
-          <div>{{ row.hasDailyBaseline === false ? '无日基准' : fmtSigned(row.dailyProfit) }}</div>
+          <div>{{ row.hasDailyBaseline === false ? '无日基准' : display.mask(fmtSigned(row.dailyProfit)) }}</div>
           <div v-if="compact && row.hasDailyBaseline !== false" class="sub">{{ fmtRate(row.dailyProfitRate) }}</div>
         </td>
         <td v-if="!compact" class="num" :class="trendClass(row.dailyProfit)">{{ row.hasDailyBaseline === false ? '—' : fmtRate(row.dailyProfitRate) }}</td>
         <td class="num" :class="trendClass(row.totalProfit)">
-          <div>{{ fmtSigned(row.totalProfit) }}</div>
+          <div>{{ display.mask(fmtSigned(row.totalProfit)) }}</div>
           <div v-if="compact" class="sub">{{ fmtRate(row.totalProfitRate) }}</div>
         </td>
         <td v-if="!compact" class="num" :class="trendClass(row.totalProfit)">{{ fmtRate(row.totalProfitRate) }}</td>
