@@ -8,14 +8,12 @@ import { briefing } from '@/features/briefing/api'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import { useProviderStore } from '@/features/market/stores/providers'
-import { useThemeStore } from '@/stores/theme'
 import { useMarketStore } from '@/features/market/stores/market'
 import EventPanel from '@/features/events/components/EventPanel.vue'
 import type { ProviderHealth, ProviderState } from '@/features/market/types/providers'
 
 const store = useProviderStore()
 const marketStore = useMarketStore()
-const themeStore = useThemeStore()
 const auth = useAuthStore()
 const router = useRouter()
 const open = ref(false)
@@ -93,7 +91,6 @@ const overallStatusLabel = computed(() => {
   return statusText[state] ?? state
 })
 
-const themeLabel = computed(() => (themeStore.mode === 'dark' ? '切换浅色模式' : '切换深色模式'))
 const userLabel = computed(() => (auth.isLoggedIn ? '打开用户中心' : '登录用户中心'))
 
 function goUserCenter() {
@@ -191,22 +188,6 @@ function openCalendar(times: number[] = []) {
         <SlidersHorizontal />
       </button>
       <DisplayPreferences v-if="preferencesOpen" @close="preferencesOpen = false" />
-      <button type="button" class="dock-btn theme-trigger" :aria-label="themeLabel" @click="themeStore.toggle">
-        <svg v-if="themeStore.mode === 'dark'" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2" />
-          <path d="M12 20v2" />
-          <path d="m4.93 4.93 1.41 1.41" />
-          <path d="m17.66 17.66 1.41 1.41" />
-          <path d="M2 12h2" />
-          <path d="M20 12h2" />
-          <path d="m6.34 17.66-1.41 1.41" />
-          <path d="m19.07 4.93-1.41 1.41" />
-        </svg>
-        <svg v-else viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M20.4 14.4A7.6 7.6 0 0 1 9.6 3.6 8.4 8.4 0 1 0 20.4 14.4Z" />
-        </svg>
-      </button>
     </div>
 
     <div v-if="open" class="provider-panel">

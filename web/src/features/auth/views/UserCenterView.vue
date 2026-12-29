@@ -11,7 +11,6 @@ import { compressAvatar } from '@/features/auth/utils/compressImage'
 import AssetCenterPanel from '@/features/portfolio/AssetCenterPanel.vue'
 import BriefingSettings from '@/features/briefing/BriefingSettings.vue'
 import { fetchHealthz, type HealthzResponse } from '@/features/market/api/http'
-import { useThemeStore } from '@/stores/theme'
 import { SlidersHorizontal } from '@lucide/vue'
 import DisplayPreferences from '@/components/DisplayPreferences.vue'
 
@@ -24,7 +23,6 @@ const BASE_TABS: { id: UserTab; label: string }[] = [
 ]
 
 const auth = useAuthStore()
-const themeStore = useThemeStore()
 const preferencesOpen = ref(false)
 const router = useRouter()
 const route = useRoute()
@@ -71,8 +69,6 @@ const pwd = reactive({
   newPassword: '',
   confirm: '',
 })
-
-const themeLabel = computed(() => (themeStore.mode === 'dark' ? '切换浅色模式' : '切换深色模式'))
 
 onMounted(async () => {
   void fetchHealthz().then(result => { health.value = result }).catch(() => {}).finally(() => { checkingBriefing.value = false })
@@ -325,22 +321,6 @@ function goHome() {
           <SlidersHorizontal />
         </button>
         <DisplayPreferences v-if="preferencesOpen" @close="preferencesOpen = false" />
-        <button type="button" class="dock-btn" :aria-label="themeLabel" @click="themeStore.toggle">
-          <svg v-if="themeStore.mode === 'dark'" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2" />
-            <path d="M12 20v2" />
-            <path d="m4.93 4.93 1.41 1.41" />
-            <path d="m17.66 17.66 1.41 1.41" />
-            <path d="M2 12h2" />
-            <path d="M20 12h2" />
-            <path d="m6.34 17.66-1.41 1.41" />
-            <path d="m19.07 4.93-1.41 1.41" />
-          </svg>
-          <svg v-else viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M20.4 14.4A7.6 7.6 0 0 1 9.6 3.6 8.4 8.4 0 1 0 20.4 14.4Z" />
-          </svg>
-        </button>
         <button type="button" class="dock-btn" aria-label="退出登录" @click="onLogout">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M10 7V5a1 1 0 0 1 1-1h8v16h-8a1 1 0 0 1-1-1v-2" />
