@@ -5,6 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/features/auth/stores/auth'
 import type { User } from '@/features/auth/types/user'
 import DisplayPreferences from '@/components/DisplayPreferences.vue'
+import QuoteTable from '@/features/market/components/QuoteTable.vue'
+import { createMockSnapshot } from '@/features/market/mock/data'
+import { useMarketStore } from '@/features/market/stores/market'
 import { useDisplayStore } from './display'
 import { useThemeStore } from './theme'
 
@@ -122,12 +125,37 @@ it('keeps unsaved privacy changes, warns and retries without losing them on a co
   }
 })
 
-it('uses actual preset colours for badge text and checks custom colours again on theme changes', () => {
+it('keeps the daily and 24h percentage text white across quote rows and palettes', () => {
   const display = useDisplayStore()
-  const style = document.documentElement.style
-  expect(style.getPropertyValue('--down-ink')).toBe('#000')
-  display.update({ colorMode: 'green_up' })
-  expect(style.getPropertyValue('--up-ink')).toBe('#000')
+  useMarketStore().snapshot = createMockSnapshot()
+  const app = createApp(QuoteTable)
+  const root = document.body.appendChild(document.createElement('div'))
+  try {
+    app.mount(root)
+    const badges = root.querySelectorAll('.badge')
+    expect(root.querySelector('.coin-label')?.textContent).toBe('BTC')
+    expect(badges.length).toBeGreaterThan(2)
+    const checkWhite = () => {
+      for (const badge of badges) expect(getComputedStyle(badge).color).toBe('#fff')
+    }
+    checkWhite()
+    expect(getComputedStyle(badges[0]).backgroundColor).toBe('#f6465d')
+    display.update({ colorMode: 'green_up' })
+    checkWhite()
+    expect(getComputedStyle(badges[0]).backgroundColor).toBe('#0ecb81')
+    display.update({ colorMode: 'custom', customUpColor: '#ffff00', customDownColor: '#4488ff' })
+    checkWhite()
+    expect(document.documentElement.style.getPropertyValue('--badge-up')).toContain('color-mix')
+    expect(display.colors[0]).toBe('#ffff00')
+    useThemeStore().setMode('light')
+    checkWhite()
+  } finally {
+    app.unmount()
+  }
+})
+
+it('checks custom colours again on theme changes', () => {
+  const display = useDisplayStore()
   display.update({ colorMode: 'custom', customUpColor: '#000000', customDownColor: '#884400' })
   expect(display.colorWarning).toContain('背景')
   expect(display.colors).toEqual(['#f6465d', '#0ecb81'])
@@ -137,5 +165,4 @@ it('uses actual preset colours for badge text and checks custom colours again on
   display.update({ customUpColor: '#ffffff' })
   expect(display.colorWarning).toContain('背景')
   expect(display.colors).toEqual(['#dc2626', '#059669'])
-  expect(style.getPropertyValue('--up-ink')).toBe('#fff')
 })

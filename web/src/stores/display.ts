@@ -22,8 +22,9 @@ function contrast(a: string, b: string) {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 
-function badgeInk(hex: string) {
-  return contrast(hex, '#000000') > contrast(hex, '#ffffff') ? '#000' : '#fff'
+function badgeBackground(hex: string) {
+  // Keep white digits and the preset fills. Only darken very pale badge backgrounds.
+  return contrast(hex, '#ffffff') < 2 ? `color-mix(in srgb, ${hex} 60%, black)` : hex
 }
 
 function read(key: string | null): Preferences {
@@ -107,8 +108,8 @@ export const useDisplayStore = defineStore('display', () => {
     const style = document.documentElement.style
     style.setProperty('--up', up)
     style.setProperty('--down', down)
-    style.setProperty('--up-ink', badgeInk(up))
-    style.setProperty('--down-ink', badgeInk(down))
+    style.setProperty('--badge-up', badgeBackground(up))
+    style.setProperty('--badge-down', badgeBackground(down))
   }, { immediate: true, flush: 'sync' })
 
   const hideAssets = computed(() => prefs.value.hideAssets)

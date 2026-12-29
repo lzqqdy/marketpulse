@@ -374,13 +374,11 @@ function formatAlphaPrice(value: number) {
 }
 
 .badge-up {
-  background-color: var(--up);
-  color: var(--up-ink, #fff);
+  background-color: var(--badge-up, var(--up));
 }
 
 .badge-down {
-  background-color: var(--down);
-  color: var(--down-ink, #fff);
+  background-color: var(--badge-down, var(--down));
 }
 
 .badge-flat {
